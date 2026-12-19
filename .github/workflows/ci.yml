@@ -1,11 +1,20 @@
 name: CI
 
+# Tests run on every push and PR to main. The web PWA is deployed to GitHub Pages
+# (https://phirou.github.io/prepa-revision) only on push to main, and only after "test" passes.
+# One-time setup: Settings -> Pages -> Source: GitHub Actions.
+
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  checks:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +35,47 @@ jobs:
 
       - name: Test
         run: npm test -- --ci
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # One deploy at a time; a newer push waits in the queue, a running deploy is never cancelled.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Served under /prepa-revision via experiments.baseUrl in app.json.
+      - name: Build web export
+        run: npx expo export -p web
+
+      # GitHub Pages serves 404.html for unknown paths: the app then boots and routes client-side.
+      - name: Add SPA fallback
+        run: cp dist/index.html dist/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

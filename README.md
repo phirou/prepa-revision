@@ -5,9 +5,7 @@ The product spec lives in [PRODUCT.md](PRODUCT.md). The name "Prépa Révision" 
 
 Stack: Expo (React Native) + TypeScript, Expo Router, React Native Web.
 
-**Live (web PWA):** https://phirou.github.io/prepa-revision — redeployed by
-`.github/workflows/deploy.yml` on every push to `main`. Pages must be enabled once:
-Settings → Pages → Source: **GitHub Actions**.
+**Live (web PWA):** https://phirou.github.io/prepa-revision — see [CI / deploy](#ci--deploy).
 
 The web build is served under `/prepa-revision` (`experiments.baseUrl` in `app.json`), so use
 relative or base-aware paths for anything in `public/`.
@@ -54,8 +52,17 @@ npm run lint        # ESLint + Prettier check
 npm test            # Jest + Testing Library
 ```
 
-`npm run format` rewrites files with Prettier. CI (`.github/workflows/ci.yml`) runs typecheck, lint and
-tests on every push and pull request.
+`npm run format` rewrites files with Prettier.
+
+## CI / deploy
+
+One workflow, `.github/workflows/ci.yml`, with two jobs:
+
+- **test** — typecheck, lint and tests, on every push and pull request to `main`.
+- **deploy** — web export published to GitHub Pages, only on push to `main` and only after
+  **test** passes. Pull requests never deploy.
+
+Pages must be enabled once: Settings → Pages → Source: **GitHub Actions**.
 
 ## Folders
 

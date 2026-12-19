@@ -5,6 +5,13 @@ The product spec lives in [PRODUCT.md](PRODUCT.md). The name "Prépa Révision" 
 
 Stack: Expo (React Native) + TypeScript, Expo Router, React Native Web.
 
+**Live (web PWA):** https://phirou.github.io/prepa-revision — redeployed by
+`.github/workflows/deploy.yml` on every push to `main`. Pages must be enabled once:
+Settings → Pages → Source: **GitHub Actions**.
+
+The web build is served under `/prepa-revision` (`experiments.baseUrl` in `app.json`), so use
+relative or base-aware paths for anything in `public/`.
+
 ## Install
 
 Requires Node 22+ and npm.

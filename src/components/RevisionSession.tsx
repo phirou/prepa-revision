@@ -1,0 +1,58 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { summarize, type QuestionResult } from '../lib/session';
+import type { Question } from '../lib/types';
+import { colors, spacing } from '../theme';
+import { QuestionStep } from './QuestionStep';
+import { SessionSummary } from './SessionSummary';
+
+type Props = {
+  questions: Question[];
+  onExit: () => void;
+};
+
+/** A session = the given questions in order, results kept in memory, then a summary. */
+export function RevisionSession({ questions, onExit }: Props) {
+  const [index, setIndex] = useState(0);
+  const [results, setResults] = useState<Record<string, QuestionResult>>({});
+
+  if (index >= questions.length) {
+    return <SessionSummary summary={summarize(results)} onExit={onExit} />;
+  }
+
+  const question = questions[index];
+  const progress = (index + 1) / questions.length;
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <Text style={styles.counter}>
+          Question {index + 1} / {questions.length}
+        </Text>
+        <View
+          style={styles.track}
+          accessibilityRole="progressbar"
+          accessibilityValue={{ min: 0, max: questions.length, now: index + 1 }}
+        >
+          <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+        </View>
+      </View>
+      <QuestionStep
+        key={question.id}
+        question={question}
+        isLast={index === questions.length - 1}
+        onResult={(result) => setResults((prev) => ({ ...prev, [question.id]: result }))}
+        onNext={() => setIndex((i) => i + 1)}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  header: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  counter: { color: colors.muted, fontSize: 15, fontWeight: '600' },
+  track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: colors.primary },
+});

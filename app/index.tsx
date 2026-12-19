@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '../src/components/PrimaryButton';
@@ -8,8 +9,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{APP_NAME}</Text>
-      {/* Does nothing yet: revision sessions come in a later tranche. */}
-      <PrimaryButton label="Réviser" />
+      <PrimaryButton label="Réviser" onPress={() => router.push('/session')} />
     </View>
   );
 }

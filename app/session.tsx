@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { RevisionSession } from '../src/components/RevisionSession';
+import { ScheduledSession } from '../src/components/ScheduledSession';
 import { sampleQuestions } from '../src/data/sampleQuestions';
 import { colors } from '../src/theme';
 
@@ -16,7 +16,7 @@ export default function SessionScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* DEV placeholders (statut "a_valider") until the validated bank exists. */}
-      <RevisionSession questions={sampleQuestions} onExit={goHome} />
+      <ScheduledSession bank={sampleQuestions} onExit={goHome} />
     </SafeAreaView>
   );
 }

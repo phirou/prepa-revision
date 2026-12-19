@@ -1,4 +1,5 @@
-// In-memory revision session (no storage yet). Pure functions, so they are easy to test.
+// Results of the session in progress (in memory only), for the end-of-session summary.
+// Long-term progress lives in scheduler.ts (rules) and reviewStore.ts (saved states).
 
 export type QuestionResult = 'juste' | 'a_revoir';
 

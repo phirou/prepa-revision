@@ -10,10 +10,12 @@ import { SessionSummary } from './SessionSummary';
 type Props = {
   questions: Question[];
   onExit: () => void;
+  /** Called once per question, when the user answers (QCM) or self-grades (cours). */
+  onAnswer?: (question: Question, result: QuestionResult) => void;
 };
 
 /** A session = the given questions in order, results kept in memory, then a summary. */
-export function RevisionSession({ questions, onExit }: Props) {
+export function RevisionSession({ questions, onExit, onAnswer }: Props) {
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<Record<string, QuestionResult>>({});
 
@@ -42,7 +44,10 @@ export function RevisionSession({ questions, onExit }: Props) {
         key={question.id}
         question={question}
         isLast={index === questions.length - 1}
-        onResult={(result) => setResults((prev) => ({ ...prev, [question.id]: result }))}
+        onResult={(result) => {
+          setResults((prev) => ({ ...prev, [question.id]: result }));
+          onAnswer?.(question, result);
+        }}
         onNext={() => setIndex((i) => i + 1)}
       />
     </View>

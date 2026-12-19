@@ -78,7 +78,10 @@ test('advancing through a session reaches the summary with the right counts', as
   await press('Suivante');
 
   expect(screen.getByText('Question 3 / 3')).toBeOnTheScreen();
+  // Before the reveal, a muted hint asks the user to recall the answer first.
+  expect(screen.getByText('Énonce-la dans ta tête, puis vérifie.')).toBeOnTheScreen();
   await press('Voir la réponse');
+  expect(screen.queryByText('Énonce-la dans ta tête, puis vérifie.')).not.toBeOnTheScreen();
   expect(screen.getByText('Un entier n tel que n = 2k avec k entier.')).toBeOnTheScreen();
   await press('Je savais'); // juste
   await press('Terminer');

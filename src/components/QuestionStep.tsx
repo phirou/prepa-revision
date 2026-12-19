@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import type { QuestionResult } from '../lib/session';
 import type { Question } from '../lib/types';
@@ -61,6 +61,10 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
       >
         <QuestionCard question={question} />
 
+        {!isQcm && !revealed ? (
+          <Text style={styles.hint}>Énonce-la dans ta tête, puis vérifie.</Text>
+        ) : null}
+
         {isQcm ? (
           <View style={styles.choices}>
             {question.choices.map((choice, index) => (
@@ -116,6 +120,7 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { gap: spacing.lg, padding: spacing.md, paddingBottom: spacing.lg },
+  hint: { color: colors.muted, fontSize: 16, textAlign: 'center' },
   choices: { gap: spacing.sm },
   actions: {
     padding: spacing.md,

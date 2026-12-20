@@ -64,6 +64,19 @@ One workflow, `.github/workflows/ci.yml`, with two jobs:
 
 Pages must be enabled once: Settings → Pages → Source: **GitHub Actions**.
 
+## Design
+
+The design system (tokens, light and dark themes, shared components, how to add a screen) is
+described in [DESIGN.md](DESIGN.md). Screens never hard-code a color or a font: they read
+`src/theme`.
+
+## Game layer
+
+XP, levels, streak, chapter mastery and badges are all computed from one small local log
+(one entry per day: answers, correct answers) and from the Leitner boxes. The rules are pure
+functions in `src/lib/progress.ts`; the level curve is the single function `xpToNextLevel`.
+Nothing derived is stored, so the rules can be tuned without migrating data.
+
 ## Supabase (optional backend)
 
 Supabase adds three things: optional accounts (email + password), sync of the revision
@@ -82,22 +95,23 @@ it: with no keys, the account UI is hidden and reports wait on the device.
   for local work); minimum password length 8.
 - **Offline-first:** every answer is saved on the device first (`src/lib/reviewStore.ts`),
   then synced (`src/lib/sync.ts`, rules in `src/lib/syncCore.ts`: per question, the latest
-  answer wins). `app/confidentialite.tsx` lists what is stored: keep it true when this changes.
+  answer wins; for the activity log, per day, the larger counts win).
+  `app/confidentialite.tsx` lists what is stored: keep it true when this changes.
 
 ## Folders
 
-| Folder            | Purpose                                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`            | Routes (Expo Router). Every file is a screen; `_layout.tsx` defines the navigator; `+html.tsx` is the web HTML shell (manifest link). Keep non-screen code out of here. |
-| `src/components/` | Reusable UI components (e.g. `PrimaryButton`).                                                                                                                          |
-| `src/lib/`        | Plain TypeScript logic and helpers with no UI: config, scheduling, storage wrappers, etc.                                                                               |
-| `src/data/`       | Static content and data definitions (subjects, decks, question sets) and their types.                                                                                   |
-| `src/theme/`      | Design tokens: colors, spacing, typography.                                                                                                                             |
-| `public/`         | Files copied as-is into the web build: PWA `manifest.json` and its icons.                                                                                               |
-| `assets/`         | Native app icons, splash and favicon.                                                                                                                                   |
-| `__tests__/`      | Jest tests.                                                                                                                                                             |
-| `testUtils/`      | Test helpers (an in-memory fake of the Supabase client).                                                                                                                |
-| `supabase/`       | Supabase CLI project: `migrations/` (schema, RLS) and the local-only `config.jsonc`.                                                                                    |
+| Folder            | Purpose                                                                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`            | Routes (Expo Router). Every file is a screen; `(tabs)/` holds the four tab screens; `_layout.tsx` defines the navigator; `+html.tsx` is the web HTML shell (manifest link). Keep non-screen code out of here. |
+| `src/components/` | Reusable UI components (e.g. `PrimaryButton`).                                                                                                                                                                |
+| `src/lib/`        | Plain TypeScript logic and helpers with no UI: config, scheduling, storage wrappers, etc.                                                                                                                     |
+| `src/data/`       | Static content and data definitions (subjects, decks, question sets) and their types.                                                                                                                         |
+| `src/theme/`      | Design tokens (light and dark palettes, type, spacing, radius) and the theme hook. See DESIGN.md.                                                                                                             |
+| `public/`         | Files copied as-is into the web build: PWA `manifest.json` and its icons.                                                                                                                                     |
+| `assets/`         | Native app icons, splash and favicon.                                                                                                                                                                         |
+| `__tests__/`      | Jest tests.                                                                                                                                                                                                   |
+| `testUtils/`      | Test helpers (an in-memory fake of the Supabase client).                                                                                                                                                      |
+| `supabase/`       | Supabase CLI project: `migrations/` (schema, RLS) and the local-only `config.jsonc`.                                                                                                                          |
 
 ## Renaming
 

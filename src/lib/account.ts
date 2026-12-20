@@ -1,5 +1,6 @@
 // What leaving an account means on this device: the session ends AND the local progress is
 // erased, because phones and computers are often shared (family, school).
+import { clearActivity } from './activityStore';
 import { deleteAccount, signOut, type ActionResult } from './auth';
 import { clearReviews } from './reviewStore';
 import { clearSyncState, flushPending, getSyncStatus } from './sync';
@@ -10,6 +11,8 @@ const FLUSH_TIMEOUT_MS = 8000;
 /** Erases the progress stored on this device, and what was waiting to be uploaded. */
 export async function clearLocalProgress(): Promise<void> {
   await clearReviews();
+  // XP and streak belong to the account too: they come back at the next sign-in.
+  await clearActivity();
   await clearSyncState();
 }
 

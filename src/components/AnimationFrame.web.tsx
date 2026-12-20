@@ -31,20 +31,33 @@ const CDN = /cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/;
  * beyond the two allowed CDNs (the page also carries a Content-Security-Policy, see
  * scripts/content/lib.js).
  */
-export function AnimationFrame({ url, title, width, height }: Props) {
+export function AnimationFrame(props: Props) {
+  // Each attempt is a fresh loader: "Réessayer" starts again from "loading".
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <FrameLoader
+      key={`${props.url}#${attempt}`}
+      {...props}
+      onRetry={() => setAttempt((n) => n + 1)}
+    />
+  );
+}
+
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+function FrameLoader({ url, title, width, height, onRetry }: Props & { onRetry: () => void }) {
   const styles = useStyles();
   const { colors } = useTheme();
   const [page, setPage] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [offline, setOffline] = useState(false);
-  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     let cancelled = false;
-    setStatus('loading');
-    setPage(null);
 
     fetch(url, { signal: controller.signal })
       .then(async (response) => {
@@ -52,8 +65,7 @@ export function AnimationFrame({ url, title, width, height }: Props) {
         const html = await response.text();
         if (cancelled) return;
         // Its scripts come from a CDN that cannot be reached: it would only show a blank frame.
-        const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        if (isOffline && CDN.test(html)) {
+        if (isOffline() && CDN.test(html)) {
           setOffline(true);
           setStatus('failed');
           return;
@@ -62,7 +74,7 @@ export function AnimationFrame({ url, title, width, height }: Props) {
       })
       .catch(() => {
         if (cancelled) return;
-        setOffline(typeof navigator !== 'undefined' && navigator.onLine === false);
+        setOffline(isOffline());
         setStatus('failed');
       })
       .finally(() => clearTimeout(timer));
@@ -72,7 +84,7 @@ export function AnimationFrame({ url, title, width, height }: Props) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [url, attempt]);
+  }, [url]);
 
   if (status === 'failed') {
     return (
@@ -83,11 +95,7 @@ export function AnimationFrame({ url, title, width, height }: Props) {
             ? 'Tu es hors ligne. Reconnecte-toi, puis réessaie.'
             : 'Vérifie ta connexion, puis réessaie.'}
         </Text>
-        <PrimaryButton
-          label="Réessayer"
-          variant="secondary"
-          onPress={() => setAttempt((n) => n + 1)}
-        />
+        <PrimaryButton label="Réessayer" variant="secondary" onPress={onRetry} />
       </View>
     );
   }

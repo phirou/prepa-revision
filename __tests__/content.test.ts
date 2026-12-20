@@ -1,14 +1,15 @@
 // The library content pipeline (scripts/content/lib.js): format, check, build, templates.
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-
 import { sampleChapters } from '../src/data/sampleChapters';
 import { isVerified, visibleItems } from '../src/lib/library';
 import { animation, draft, fiche } from '../testUtils/libraryFixture';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
+// Node modules and the CommonJS content script (the project has no Node type definitions).
+/* eslint-disable @typescript-eslint/no-require-imports */
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const content = require('../scripts/content/lib');
+/* eslint-enable @typescript-eslint/no-require-imports */
 
 const CHAPTERS = sampleChapters.map((chapter) => chapter.id);
 

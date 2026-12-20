@@ -7,6 +7,11 @@ module.exports = defineConfig([
   expoConfig,
   prettierConfig,
   {
+    // Node scripts (CommonJS), run with `node`.
+    files: ['scripts/**/*.js'],
+    languageOptions: { globals: { __dirname: 'readonly' } },
+  },
+  {
     ignores: [
       'dist/*',
       'web-build/*',

@@ -30,7 +30,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
 }));
 
-const realFetch = global.fetch;
+const realFetch = globalThis.fetch;
 
 beforeEach(async () => {
   mockPush.mockClear();
@@ -42,7 +42,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  global.fetch = realFetch;
+  globalThis.fetch = realFetch;
 });
 
 describe('library list', () => {
@@ -197,13 +197,13 @@ describe('fiche viewer', () => {
       __html: '<p>Pour <math><mi>z</mi></math>.</p>',
     });
     const [style] = container.queryAll((node) => node.type === 'style');
-    expect(style.props.children).toContain('var(--c-text)');
+    expect(style.props.dangerouslySetInnerHTML.__html).toContain('var(--c-text)');
   });
 });
 
 describe('animation viewer', () => {
   test('the frame is sandboxed with exactly "allow-scripts"', async () => {
-    global.fetch = jest.fn(async () => ({
+    globalThis.fetch = jest.fn(async () => ({
       ok: true,
       text: async () => '<p>animation</p>',
     })) as unknown as typeof fetch;
@@ -224,7 +224,10 @@ describe('animation viewer', () => {
     expect(frame.props.sandbox).toBe('allow-scripts');
     expect(frame.props.srcDoc).toBe('<p>animation</p>');
     expect(frame.props.title).toBe('Le cercle');
-    expect(global.fetch).toHaveBeenCalledWith('/content/animations/cercle.html', expect.anything());
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      '/content/animations/cercle.html',
+      expect.anything(),
+    );
     // Loading until the frame says it has loaded.
     expect(screen.getByText('Chargement de l’animation…')).toBeOnTheScreen();
     await fireEvent(frame, 'load');
@@ -235,7 +238,7 @@ describe('animation viewer', () => {
     const fetchMock = jest.fn(async () => {
       throw new TypeError('Failed to fetch');
     });
-    global.fetch = fetchMock as unknown as typeof fetch;
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
     const { container } = await render(
       <AnimationFrame
         url="/content/animations/cercle.html"
@@ -252,7 +255,7 @@ describe('animation viewer', () => {
   });
 
   test('a page the server does not have also falls back', async () => {
-    global.fetch = jest.fn(async () => ({ ok: false, status: 404 })) as unknown as typeof fetch;
+    globalThis.fetch = jest.fn(async () => ({ ok: false, status: 404 })) as unknown as typeof fetch;
     await render(
       <AnimationFrame
         url="/content/animations/cercle.html"

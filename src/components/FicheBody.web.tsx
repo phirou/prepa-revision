@@ -13,7 +13,7 @@ type Props = { html: string };
 export function FicheBody({ html }: Props) {
   return (
     <>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div className="fiche" lang="fr" dangerouslySetInnerHTML={{ __html: html }} />
     </>
   );

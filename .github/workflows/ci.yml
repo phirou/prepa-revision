@@ -65,6 +65,9 @@ jobs:
       # Served under /prepa-revision via experiments.baseUrl in app.json.
       - name: Build web export
         run: npx expo export -p web
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
 
       # GitHub Pages serves 404.html for unknown paths: the app then boots and routes client-side.
       - name: Add SPA fallback

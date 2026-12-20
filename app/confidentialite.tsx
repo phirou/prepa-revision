@@ -25,7 +25,7 @@ function Section({ title, lines }: { title: string; lines: string[] }) {
 }
 
 const PROGRESS =
-  'Pour chaque question vue : son identifiant, ta boîte de révision (1 à 5), la date de la prochaine révision, ton dernier résultat et le nombre de fois où tu l’as vue.';
+  'Pour chaque question vue : son identifiant, ta boîte de révision (1 à 5), la date de la prochaine révision, ton dernier résultat, le nombre de fois où tu l’as vue et la date de ta dernière réponse.';
 
 export default function PrivacyScreen() {
   return (

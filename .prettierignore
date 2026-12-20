@@ -9,3 +9,7 @@ android/
 supabase/config.jsonc
 supabase/README.md
 supabase/.temp/
+content/
+src/data/library.generated.ts
+public/content/
+public/katex/

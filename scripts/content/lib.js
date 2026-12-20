@@ -1,0 +1,717 @@
+// The library content pipeline: read content/, check it, turn it into what the app imports.
+// Plain Node (CommonJS), no build step of its own. Used by cli.js and by the Jest tests.
+//
+//   content/fiches/<slug>.md                Markdown + LaTeX, with a front-matter header
+//   content/animations/<slug>.html          an HTML page (made with Claude, for example)
+//   content/animations/<slug>.meta.json     the same header fields, as JSON
+//
+// Output (both generated, never committed):
+//   src/data/library.generated.ts           the typed index the app imports (fiches pre-rendered)
+//   public/content/animations/<slug>.html   served by the web build as-is
+const fs = require('node:fs');
+const path = require('node:path');
+
+const katex = require('katex');
+const MarkdownIt = require('markdown-it');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+
+const FICHES_DIR = path.join('content', 'fiches');
+const ANIMATIONS_DIR = path.join('content', 'animations');
+const CHAPTERS_FILE = path.join('src', 'data', 'sampleChapters.ts');
+const INDEX_FILE = path.join('src', 'data', 'library.generated.ts');
+const PUBLIC_DIR = path.join('public', 'content');
+const KATEX_PUBLIC_DIR = path.join('public', 'katex');
+const KATEX_DIST = path.dirname(require.resolve('katex/dist/katex.min.css'));
+
+/** The only hosts an animation may load anything from. */
+const ALLOWED_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
+/** Not a download: XML namespaces (xmlns="http://www.w3.org/2000/svg"). */
+const IGNORED_HOSTS = ['www.w3.org'];
+
+const FIELDS = [
+  'title',
+  'chapter',
+  'summary',
+  'source',
+  'licence',
+  'author',
+  'verified',
+  'verified_by',
+  'verified_at',
+];
+const ANIMATION_FIELDS = [...FIELDS, 'aspect'];
+
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ASPECT = /^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/;
+
+const ACCEPTED = 'own, CC0, CC-BY, CC-BY-SA, Licence Ouverte';
+
+// ------------------------------------------------------------------------------------------
+// Front-matter: a small subset of YAML, one "key: value" per line, which is all a header needs.
+// ------------------------------------------------------------------------------------------
+
+function parseValue(raw) {
+  const value = raw.trim();
+  if (value.startsWith('"')) {
+    const end = value.lastIndexOf('"');
+    if (end <= 0) throw new Error('guillemet " non fermé');
+    return JSON.parse(value.slice(0, end + 1));
+  }
+  if (value.startsWith("'")) {
+    const end = value.lastIndexOf("'");
+    if (end <= 0) throw new Error("guillemet ' non fermé");
+    return value.slice(1, end).replace(/''/g, "'");
+  }
+  // A comment after a bare value: "chapter: dev-mpsi-maths-sommes  # Sommes".
+  const bare = value.replace(/\s+#.*$/, '').trim();
+  if (bare === 'true') return true;
+  if (bare === 'false') return false;
+  return bare;
+}
+
+/**
+ * Splits "---\nkey: value\n---\nbody". Returns { data, body } or { error }.
+ */
+function parseFrontMatter(text) {
+  const source = text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  if (!source.startsWith('---\n')) {
+    return { error: 'le fichier doit commencer par une ligne « --- » suivie de l’en-tête' };
+  }
+  const end = source.indexOf('\n---', 3);
+  if (end === -1) return { error: 'l’en-tête n’est pas fermé par une ligne « --- »' };
+
+  const data = {};
+  const lines = source.slice(4, end).split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() === '' || line.trim().startsWith('#')) continue;
+    const match = /^([A-Za-z_][\w-]*)\s*:(.*)$/.exec(line);
+    if (!match) {
+      return { error: `ligne ${i + 2} de l’en-tête : « ${line.trim()} » n’est pas de la forme clé: valeur` };
+    }
+    try {
+      data[match[1]] = parseValue(match[2]);
+    } catch (error) {
+      return { error: `ligne ${i + 2} de l’en-tête : ${error.message}` };
+    }
+  }
+  const body = source.slice(end + 4).replace(/^[^\n]*\n/, '');
+  return { data, body };
+}
+
+// ------------------------------------------------------------------------------------------
+// Licences
+// ------------------------------------------------------------------------------------------
+
+/**
+ * Reads the licence as written ("CC-BY 4.0", "cc by-sa", "Licence Ouverte 2.0"…).
+ * Returns { ok: true, kind } with kind one of own, CC0, CC-BY, CC-BY-SA, Licence Ouverte,
+ * or { ok: false, message } in French.
+ */
+function checkLicence(raw) {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return { ok: false, message: `licence manquante (licences acceptées : ${ACCEPTED})` };
+  }
+  const written = raw.trim();
+  const lower = written.toLowerCase();
+  if (/annale|concours/.test(lower)) {
+    return {
+      ok: false,
+      message: `licence « ${written} » refusée : les sujets de concours (annales) appartiennent à leurs auteurs et aux écoles, on ne peut pas les republier`,
+    };
+  }
+  if (/tous droits|all rights|copyright|©/.test(lower)) {
+    return {
+      ok: false,
+      message: `licence « ${written} » refusée : « tous droits réservés » interdit de republier le contenu`,
+    };
+  }
+  const compact = lower.replace(/[\s_/]+/g, '-').replace(/-+/g, '-');
+  if (/(^|-)nc(-|$)/.test(compact)) {
+    return {
+      ok: false,
+      message: `licence « ${written} » refusée : la clause NC (pas d’usage commercial) n’est pas acceptée`,
+    };
+  }
+  if (/(^|-)nd(-|$)/.test(compact)) {
+    return {
+      ok: false,
+      message: `licence « ${written} » refusée : la clause ND (pas de modification) n’est pas acceptée`,
+    };
+  }
+  const version = '(?:-v?[\\d.]+)?(?:-fr|-international)?';
+  const kinds = [
+    ['own', new RegExp('^own$')],
+    ['CC0', new RegExp(`^cc-?0${version}$`)],
+    ['CC-BY', new RegExp(`^cc-by${version}$`)],
+    ['CC-BY-SA', new RegExp(`^cc-by-sa${version}$`)],
+    ['Licence Ouverte', new RegExp(`^(licence-ouverte|etalab)${version}$`)],
+  ];
+  for (const [kind, pattern] of kinds) {
+    if (pattern.test(compact)) return { ok: true, kind };
+  }
+  return {
+    ok: false,
+    message: `licence « ${written} » non autorisée (licences acceptées : ${ACCEPTED})`,
+  };
+}
+
+/** Licences that require the author and the source to be credited where the item is shown. */
+function needsAttribution(kind) {
+  return kind === 'CC-BY' || kind === 'CC-BY-SA' || kind === 'Licence Ouverte';
+}
+
+// ------------------------------------------------------------------------------------------
+// Fiches: Markdown + LaTeX to HTML, at build time (the app ships no Markdown or KaTeX code)
+// ------------------------------------------------------------------------------------------
+
+const markdown = new MarkdownIt({ html: false, linkify: false, typographer: false });
+// A remote image would be a request to a third party each time a fiche is opened.
+markdown.disable('image');
+const defaultLinkOpen =
+  markdown.renderer.rules.link_open ??
+  ((tokens, index, options, env, self) => self.renderToken(tokens, index, options));
+markdown.renderer.rules.link_open = (tokens, index, options, env, self) => {
+  tokens[index].attrSet('target', '_blank');
+  tokens[index].attrSet('rel', 'noopener noreferrer');
+  return defaultLinkOpen(tokens, index, options, env, self);
+};
+
+function renderMath(tex, displayMode) {
+  // KaTeX's own HTML (drawn with its CSS and fonts, served by the app itself: see katexAssets),
+  // plus hidden MathML for screen readers. throwOnError: a typo in the LaTeX fails the check.
+  return katex.renderToString(tex, {
+    displayMode,
+    output: 'htmlAndMathml',
+    throwOnError: true,
+    strict: false,
+    trust: false,
+  });
+}
+
+/**
+ * Markdown with $inline$ and $$display$$ maths, to HTML. Raw HTML in the Markdown is shown as
+ * text, never interpreted. "\$" writes a dollar sign. Throws on invalid LaTeX.
+ */
+function renderFiche(source) {
+  const maths = [];
+  const keep = (html) => `KXMATH${maths.push(html) - 1}KX`;
+  const text = source
+    .replace(/(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$/g, (_, tex) => keep(renderMath(tex.trim(), true)))
+    .replace(/(?<!\\)\$((?:\\.|[^$\\])+?)\$/g, (_, tex) => keep(renderMath(tex.trim(), false)));
+  return markdown
+    .render(text)
+    .replace(/<p>KXMATH(\d+)KX<\/p>/g, (_, i) => maths[Number(i)])
+    .replace(/KXMATH(\d+)KX/g, (_, i) => maths[Number(i)])
+    .trim();
+}
+
+/**
+ * KaTeX's stylesheet, split for the app: the layout rules (bundled, so they are in the page at
+ * once) and the font faces (declared at runtime, with the base path the site is really served
+ * under). Only the woff2 files are used: every browser that runs the app reads them.
+ */
+function katexAssets() {
+  const css = fs.readFileSync(path.join(KATEX_DIST, 'katex.min.css'), 'utf8');
+  const fonts = [];
+  const layout = css.replace(/@font-face\{([^}]*)\}/g, (_, body) => {
+    const read = (name) => new RegExp(`${name}:([^;]+)`).exec(body)?.[1].trim();
+    const file = /url\(fonts\/([^)]+\.woff2)\)/.exec(body)?.[1];
+    if (file) {
+      fonts.push({
+        family: read('font-family'),
+        style: read('font-style') ?? 'normal',
+        weight: read('font-weight') ?? '400',
+        file,
+      });
+    }
+    return '';
+  });
+  return { css: layout, fonts };
+}
+
+// ------------------------------------------------------------------------------------------
+// Animations
+// ------------------------------------------------------------------------------------------
+
+/** Distinct hosts the page refers to, outside the allowed CDNs. */
+function externalHosts(html) {
+  const hosts = new Set();
+  const pattern = /(?:https?:\/\/|["'(=]\s*\/\/)([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
+  for (const match of html.matchAll(pattern)) {
+    const host = match[1].toLowerCase();
+    if (!ALLOWED_HOSTS.includes(host) && !IGNORED_HOSTS.includes(host)) hosts.add(host);
+  }
+  return [...hosts];
+}
+
+const CDNS = ALLOWED_HOSTS.map((host) => `https://${host}`).join(' ');
+
+/**
+ * Written into every animation page: whatever the page asks for, the browser loads nothing
+ * from anywhere but the two CDNs, and sends nothing anywhere.
+ */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  `script-src 'unsafe-inline' 'unsafe-eval' ${CDNS}`,
+  `style-src 'unsafe-inline' ${CDNS}`,
+  `font-src data: ${CDNS}`,
+  'img-src data: blob:',
+  'media-src data: blob:',
+  `connect-src ${CDNS}`,
+  'worker-src blob:',
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ');
+
+function withSecurityPolicy(html) {
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`;
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, (tag) => `${tag}${meta}`);
+  if (/<html[^>]*>/i.test(html)) {
+    return html.replace(/<html[^>]*>/i, (tag) => `${tag}<head>${meta}</head>`);
+  }
+  return `${meta}${html}`;
+}
+
+function parseAspect(value) {
+  const match = ASPECT.exec(value);
+  if (!match) return null;
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  return width > 0 && height > 0 ? width / height : null;
+}
+
+// ------------------------------------------------------------------------------------------
+// Reading content/
+// ------------------------------------------------------------------------------------------
+
+/** The chapters an item can belong to: the ids in src/data/sampleChapters.ts. */
+function readChapters(root = ROOT) {
+  const source = fs.readFileSync(path.join(root, CHAPTERS_FILE), 'utf8');
+  return [...source.matchAll(/\bid:\s*'([^']+)'/g)].map((match) => match[1]);
+}
+
+function listFiles(dir) {
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => !name.startsWith('.')) : [];
+}
+
+/**
+ * Everything in content/, as entries for validate(). Nothing is checked here except that a file
+ * can be read and parsed.
+ */
+function loadEntries(root = ROOT) {
+  const entries = [];
+
+  const fichesDir = path.join(root, FICHES_DIR);
+  for (const name of listFiles(fichesDir)) {
+    const file = path.join(FICHES_DIR, name);
+    if (!name.endsWith('.md')) {
+      entries.push({ kind: 'other', file, slug: null });
+      continue;
+    }
+    const parsed = parseFrontMatter(fs.readFileSync(path.join(root, file), 'utf8'));
+    entries.push({
+      kind: 'fiche',
+      slug: name.slice(0, -'.md'.length),
+      file,
+      data: parsed.data ?? null,
+      parseError: parsed.error ?? null,
+      body: parsed.body ?? '',
+    });
+  }
+
+  const animationsDir = path.join(root, ANIMATIONS_DIR);
+  const names = listFiles(animationsDir);
+  const slugs = new Set();
+  for (const name of names) {
+    if (name.endsWith('.meta.json')) slugs.add(name.slice(0, -'.meta.json'.length));
+    else if (name.endsWith('.html')) slugs.add(name.slice(0, -'.html'.length));
+    else entries.push({ kind: 'other', file: path.join(ANIMATIONS_DIR, name), slug: null });
+  }
+  for (const slug of [...slugs].sort()) {
+    const htmlFile = path.join(ANIMATIONS_DIR, `${slug}.html`);
+    const metaFile = path.join(ANIMATIONS_DIR, `${slug}.meta.json`);
+    const html = names.includes(`${slug}.html`)
+      ? fs.readFileSync(path.join(root, htmlFile), 'utf8')
+      : null;
+    let data = null;
+    let parseError = null;
+    if (names.includes(`${slug}.meta.json`)) {
+      try {
+        data = JSON.parse(fs.readFileSync(path.join(root, metaFile), 'utf8'));
+        if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+          parseError = 'le fichier doit contenir un objet JSON { … }';
+          data = null;
+        }
+      } catch (error) {
+        parseError = `JSON invalide (${error.message})`;
+      }
+    }
+    entries.push({
+      kind: 'animation',
+      slug,
+      file: html === null ? metaFile : htmlFile,
+      htmlFile,
+      metaFile,
+      data,
+      parseError,
+      html,
+      hasMeta: names.includes(`${slug}.meta.json`),
+    });
+  }
+  return entries;
+}
+
+// ------------------------------------------------------------------------------------------
+// Checking
+// ------------------------------------------------------------------------------------------
+
+function isFilled(value) {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function isRealDate(value) {
+  if (!DATE.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+}
+
+/**
+ * Checks every entry. Returns { problems, items }: problems are { level: 'error' | 'warning',
+ * file, message } in French; items are the entries with no error, ready for the index.
+ */
+function validate(entries, chapters) {
+  const problems = [];
+  const items = [];
+  const seen = new Map();
+
+  for (const entry of entries) {
+    const errors = [];
+    const error = (message, file = entry.file) => {
+      errors.push(message);
+      problems.push({ level: 'error', file, message });
+    };
+    const warn = (message, file = entry.file) => problems.push({ level: 'warning', file, message });
+
+    if (entry.kind === 'other') {
+      warn(
+        'fichier ignoré : seuls les .md (fiches) et les .html + .meta.json (animations) sont lus',
+      );
+      continue;
+    }
+
+    if (!SLUG.test(entry.slug)) {
+      error(
+        `nom de fichier « ${entry.slug} » invalide : minuscules, chiffres et tirets seulement (ex. module-complexe)`,
+      );
+    }
+    if (seen.has(entry.slug)) {
+      error(`le nom « ${entry.slug} » est déjà pris par ${seen.get(entry.slug)} : chaque fiche et chaque animation doit avoir un nom unique`);
+    } else {
+      seen.set(entry.slug, entry.file);
+    }
+
+    if (entry.kind === 'animation') {
+      if (entry.html === null) error(`fichier ${entry.htmlFile} manquant (la page de l’animation)`, entry.metaFile);
+      if (!entry.hasMeta) error(`fichier ${entry.metaFile} manquant (l’en-tête de l’animation)`, entry.htmlFile);
+    }
+
+    const fileOfData = entry.kind === 'animation' ? entry.metaFile : entry.file;
+    if (entry.parseError) error(entry.parseError, fileOfData);
+
+    const data = entry.data;
+    if (data) {
+      const known = entry.kind === 'animation' ? ANIMATION_FIELDS : FIELDS;
+      for (const key of Object.keys(data)) {
+        if (!known.includes(key)) warn(`champ « ${key} » inconnu, il est ignoré`, fileOfData);
+      }
+      for (const key of ['title', 'chapter', 'source', 'author']) {
+        if (!isFilled(data[key])) error(`champ « ${key} » manquant ou vide`, fileOfData);
+      }
+      // A fresh draft (content:new) has no summary yet: it still shows up, as a draft, so it
+      // can be looked at in the app. It must be written before the item is marked as verified.
+      if (!isFilled(data.summary)) {
+        if (data.verified === true) {
+          error('champ « summary » vide : écris le résumé avant de passer verified: true', fileOfData);
+        } else {
+          warn('résumé (« summary ») vide : à écrire avant de passer verified: true', fileOfData);
+        }
+      }
+
+      if (isFilled(data.chapter) && !chapters.includes(data.chapter)) {
+        error(
+          `chapitre « ${data.chapter} » inconnu. Chapitres possibles : ${chapters.join(', ')}`,
+          fileOfData,
+        );
+      }
+
+      const licence = checkLicence(data.licence);
+      if (!licence.ok) error(licence.message, fileOfData);
+
+      if (isFilled(data.source) && /annales?\b|sujets? de concours/i.test(data.source)) {
+        error(
+          `source « ${data.source} » refusée : les sujets de concours (annales) ne peuvent pas être republiés`,
+          fileOfData,
+        );
+      }
+
+      if (typeof data.verified !== 'boolean') {
+        error('champ « verified » manquant : il vaut true (vérifié) ou false (brouillon)', fileOfData);
+      } else if (data.verified) {
+        if (!isFilled(data.verified_by)) {
+          error('verified: true sans « verified_by » : écris qui a vérifié (ex. verified_by: Léo)', fileOfData);
+        }
+        if (!isFilled(data.verified_at)) {
+          error('verified: true sans « verified_at » : écris la date de vérification (ex. verified_at: 2026-12-20)', fileOfData);
+        }
+      }
+      if (isFilled(data.verified_at) && !isRealDate(data.verified_at)) {
+        error(`date « ${data.verified_at} » invalide : format AAAA-MM-JJ (ex. 2026-12-20)`, fileOfData);
+      }
+
+      if (entry.kind === 'animation' && data.aspect !== undefined && data.aspect !== null && data.aspect !== '') {
+        if (typeof data.aspect !== 'string' || parseAspect(data.aspect) === null) {
+          error(`aspect « ${data.aspect} » invalide : largeur:hauteur, ex. "16:9" ou "4:3"`, fileOfData);
+        }
+      }
+    }
+
+    let html = null;
+    if (entry.kind === 'fiche' && data) {
+      if (entry.body.trim() === '') error('la fiche est vide : écris le contenu sous l’en-tête');
+      try {
+        html = renderFiche(entry.body);
+      } catch (cause) {
+        error(`formule LaTeX invalide : ${String(cause.message).replace(/^KaTeX parse error: /, '')}`);
+      }
+    }
+
+    if (entry.kind === 'animation' && entry.html !== null) {
+      for (const host of externalHosts(entry.html)) {
+        warn(
+          `adresse externe « ${host} » : seuls ${ALLOWED_HOSTS.join(' et ')} sont autorisés, elle sera bloquée dans l’app`,
+          entry.htmlFile,
+        );
+      }
+    }
+
+    if (errors.length === 0 && data) {
+      const kind = checkLicence(data.licence).kind;
+      const base = {
+        kind: entry.kind,
+        slug: entry.slug,
+        title: data.title.trim(),
+        chapter: data.chapter,
+        summary: isFilled(data.summary) ? data.summary.trim() : '',
+        source: data.source.trim(),
+        licence: data.licence.trim(),
+        licenceKind: kind,
+        author: data.author.trim(),
+        verified: data.verified,
+        verifiedBy: data.verified && isFilled(data.verified_by) ? data.verified_by.trim() : null,
+        verifiedAt: data.verified && isFilled(data.verified_at) ? data.verified_at : null,
+      };
+      items.push(
+        entry.kind === 'fiche'
+          ? { ...base, html }
+          : { ...base, aspect: isFilled(data.aspect) ? parseAspect(data.aspect) : null, page: entry.html },
+      );
+    }
+  }
+
+  return { problems, items };
+}
+
+/** Reads and checks content/. */
+function check(root = ROOT) {
+  return validate(loadEntries(root), readChapters(root));
+}
+
+// ------------------------------------------------------------------------------------------
+// Building
+// ------------------------------------------------------------------------------------------
+
+/**
+ * The items that go into a build. Production: verified items only, so a draft never ships,
+ * not even in the bundle. Development: drafts too (the app shows them with a "Brouillon" badge).
+ */
+function itemsForBuild(items, { production }) {
+  return production ? items.filter((item) => item.verified) : items;
+}
+
+function indexSource(items, katexStyles) {
+  const entries = items.map((item) => {
+    const { page, ...rest } = item;
+    void page;
+    return rest;
+  });
+  return [
+    '// Généré par `npm run content:build` à partir de content/. Ne pas modifier à la main.',
+    "import type { LibraryItem, MathFont } from '../lib/library';",
+    '',
+    `export const LIBRARY: LibraryItem[] = ${JSON.stringify(entries, null, 2)};`,
+    '',
+    '/** KaTeX layout rules (katex.min.css without its @font-face rules). */',
+    `export const KATEX_CSS: string = ${JSON.stringify(katexStyles.css)};`,
+    '',
+    '/** KaTeX font faces; the files are in public/katex/fonts/. */',
+    `export const KATEX_FONTS: MathFont[] = ${JSON.stringify(katexStyles.fonts, null, 2)};`,
+    '',
+  ].join('\n');
+}
+
+/**
+ * Writes the index and the animation pages. Items with an error are left out (content:check
+ * says why). Returns { items, problems }.
+ */
+function build({ root = ROOT, production = false } = {}) {
+  const { items, problems } = check(root);
+  const included = itemsForBuild(items, { production });
+
+  const katexStyles = katexAssets();
+  fs.writeFileSync(path.join(root, INDEX_FILE), indexSource(included, katexStyles));
+
+  // KaTeX fonts, served by the app itself (no CDN): fiches keep their maths offline.
+  const fontsDir = path.join(root, KATEX_PUBLIC_DIR, 'fonts');
+  fs.rmSync(path.join(root, KATEX_PUBLIC_DIR), { recursive: true, force: true });
+  fs.mkdirSync(fontsDir, { recursive: true });
+  for (const font of katexStyles.fonts) {
+    fs.copyFileSync(path.join(KATEX_DIST, 'fonts', font.file), path.join(fontsDir, font.file));
+  }
+
+  const publicDir = path.join(root, PUBLIC_DIR);
+  fs.rmSync(publicDir, { recursive: true, force: true });
+  const animations = included.filter((item) => item.kind === 'animation');
+  if (animations.length > 0) {
+    fs.mkdirSync(path.join(publicDir, 'animations'), { recursive: true });
+    for (const item of animations) {
+      fs.writeFileSync(
+        path.join(publicDir, 'animations', `${item.slug}.html`),
+        withSecurityPolicy(item.page),
+      );
+    }
+  }
+  return { items: included, problems };
+}
+
+// ------------------------------------------------------------------------------------------
+// New item templates
+// ------------------------------------------------------------------------------------------
+
+function slugify(title) {
+  return title
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function ficheTemplate(title, chapters) {
+  return `---
+title: ${JSON.stringify(title)}
+# Un de : ${chapters.join(', ')}
+chapter: ${chapters[0]}
+summary: ""
+source: "Écrit par Léo"
+# own, CC0, CC-BY, CC-BY-SA ou Licence Ouverte (voir CONTENT.md)
+licence: own
+author: "Léo"
+# Passe à true seulement après avoir tout relu, avec ton prénom et la date.
+verified: false
+verified_by: ""
+verified_at: ""
+---
+
+Écris la fiche ici. Les formules entre $ : $z = a + ib$, et centrées entre $$ :
+
+$$|z| = \\sqrt{a^2 + b^2}$$
+`;
+}
+
+function animationMeta(title, chapters) {
+  return `${JSON.stringify(
+    {
+      title,
+      chapter: chapters[0],
+      summary: '',
+      source: 'Faite avec Claude par Léo',
+      licence: 'own',
+      author: 'Léo',
+      verified: false,
+      verified_by: '',
+      verified_at: '',
+      aspect: '16:9',
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+const ANIMATION_PLACEHOLDER = `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>À remplacer</title>
+</head>
+<body>
+<p>Remplace tout ce fichier par le code HTML de l’animation.</p>
+</body>
+</html>
+`;
+
+/**
+ * Creates a template. Returns the created files (relative paths). Throws (in French) if the
+ * kind is unknown, the title is empty or the name is already taken.
+ */
+function createItem(kind, title, root = ROOT) {
+  if (kind !== 'fiche' && kind !== 'animation') {
+    throw new Error('Type inconnu : écris « fiche » ou « animation ».');
+  }
+  if (typeof title !== 'string' || title.trim() === '') {
+    throw new Error('Il manque le titre, entre guillemets : npm run content:new -- fiche "Mon titre"');
+  }
+  const slug = slugify(title);
+  if (slug === '') throw new Error('Ce titre ne donne pas de nom de fichier : ajoute des lettres.');
+  const taken = loadEntries(root).some((entry) => entry.slug === slug);
+  if (taken) throw new Error(`Le nom « ${slug} » est déjà pris : choisis un autre titre.`);
+
+  const chapters = readChapters(root);
+  if (kind === 'fiche') {
+    const file = path.join(FICHES_DIR, `${slug}.md`);
+    fs.mkdirSync(path.join(root, FICHES_DIR), { recursive: true });
+    fs.writeFileSync(path.join(root, file), ficheTemplate(title.trim(), chapters));
+    return [file];
+  }
+  const html = path.join(ANIMATIONS_DIR, `${slug}.html`);
+  const meta = path.join(ANIMATIONS_DIR, `${slug}.meta.json`);
+  fs.mkdirSync(path.join(root, ANIMATIONS_DIR), { recursive: true });
+  fs.writeFileSync(path.join(root, html), ANIMATION_PLACEHOLDER);
+  fs.writeFileSync(path.join(root, meta), animationMeta(title.trim(), chapters));
+  return [html, meta];
+}
+
+module.exports = {
+  ALLOWED_HOSTS,
+  CONTENT_SECURITY_POLICY,
+  build,
+  check,
+  checkLicence,
+  createItem,
+  externalHosts,
+  itemsForBuild,
+  katexAssets,
+  loadEntries,
+  needsAttribution,
+  parseFrontMatter,
+  readChapters,
+  renderFiche,
+  slugify,
+  validate,
+  withSecurityPolicy,
+};

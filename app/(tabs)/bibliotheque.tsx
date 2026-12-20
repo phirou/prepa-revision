@@ -1,14 +1,118 @@
-import { EmptyState } from '../../src/components/EmptyState';
-import { Screen } from '../../src/components/Screen';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
 
-/** Bibliothèque: nothing yet. The next brick fills it. */
+import { ChoiceChips } from '../../src/components/ChoiceChips';
+import { EmptyState } from '../../src/components/EmptyState';
+import { LibraryCard } from '../../src/components/LibraryCard';
+import { PrimaryButton } from '../../src/components/PrimaryButton';
+import { chaptersWithItems, libraryItems, type LibraryItem } from '../../src/lib/library';
+import { useInsets } from '../../src/lib/useInsets';
+import { createStyles, maxContentWidth, spacing, text } from '../../src/theme';
+
+const ALL = 'tous';
+
+/**
+ * Bibliothèque: the fiches and animations, by chapter. The chapter filter sits at the bottom,
+ * above the tab bar, where the thumb already is.
+ */
 export default function LibraryScreen() {
+  const styles = useStyles();
+  const insets = useInsets();
+  const items = libraryItems();
+  const chapters = chaptersWithItems(items);
+  const [filter, setFilter] = useState<string>(ALL);
+
+  // A filter left on a chapter that no longer has items falls back to everything.
+  const selected = chapters.some((chapter) => chapter.id === filter) ? filter : ALL;
+  const groups = chapters
+    .filter((chapter) => selected === ALL || chapter.id === selected)
+    .map((chapter) => ({
+      chapter,
+      items: items.filter((item: LibraryItem) => item.chapter === chapter.id),
+    }));
+
   return (
-    <Screen title="Bibliothèque" back={false}>
-      <EmptyState
-        title="Fiches et animations : bientôt ici"
-        body="Tu y retrouveras les fiches de cours et des animations pour revoir un chapitre avant une session."
-      />
-    </Screen>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title} accessibilityRole="header">
+          Bibliothèque
+        </Text>
+
+        {items.length === 0 ? (
+          <EmptyState
+            title="Fiches et animations : bientôt ici"
+            body="Les fiches de cours et les animations apparaissent ici une fois relues et vérifiées. En attendant, une session t’attend."
+          >
+            <PrimaryButton
+              label="Lancer une session"
+              variant="secondary"
+              onPress={() => router.push('/session')}
+            />
+          </EmptyState>
+        ) : (
+          groups.map(({ chapter, items: chapterItems }) => (
+            <View key={chapter.id} style={styles.group}>
+              {/* With one chapter selected, its name is already on the chip below. */}
+              {selected === ALL ? (
+                <Text style={styles.chapter} accessibilityRole="header">
+                  {chapter.nom}
+                </Text>
+              ) : null}
+              {chapterItems.map((item) => (
+                <LibraryCard key={`${item.kind}:${item.slug}`} item={item} />
+              ))}
+            </View>
+          ))
+        )}
+      </ScrollView>
+
+      {chapters.length > 1 ? (
+        <View style={styles.filters}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filtersRow}
+          >
+            <ChoiceChips
+              label="Chapitre"
+              options={[
+                { value: ALL, label: 'Tous' },
+                ...chapters.map((chapter) => ({ value: chapter.id, label: chapter.nom })),
+              ]}
+              value={selected}
+              onChange={setFilter}
+            />
+          </ScrollView>
+        </View>
+      ) : null}
+    </View>
   );
 }
+
+const useStyles = createStyles(({ colors }) => ({
+  container: { flex: 1, backgroundColor: colors.background },
+  content: {
+    gap: spacing.lg,
+    padding: spacing.md,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xl,
+    width: '100%',
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
+  },
+  title: { ...text.title, color: colors.text },
+  group: { gap: spacing.sm + 2 },
+  chapter: { ...text.heading, color: colors.text },
+  filters: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    backgroundColor: colors.background,
+  },
+  filtersRow: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    padding: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+  },
+}));

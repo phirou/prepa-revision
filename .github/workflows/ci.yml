@@ -24,8 +24,12 @@ jobs:
           node-version: 22
           cache: npm
 
+      # npm ci also builds the library index (postinstall); this step fails on invalid content.
       - name: Install dependencies
         run: npm ci
+
+      - name: Check library content
+        run: npm run content:check
 
       - name: Typecheck
         run: npm run typecheck
@@ -61,6 +65,10 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # Verified library items only: a draft is never deployed, not even in the bundle.
+      - name: Build library content
+        run: npm run content:build -- --production
 
       # Served under /prepa-revision via experiments.baseUrl in app.json.
       - name: Build web export

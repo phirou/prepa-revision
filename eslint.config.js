@@ -7,6 +7,19 @@ module.exports = defineConfig([
   expoConfig,
   prettierConfig,
   {
-    ignores: ['dist/*', 'web-build/*', '.expo/*', 'coverage/*'],
+    // Node scripts (CommonJS), run with `node`.
+    files: ['scripts/**/*.js'],
+    languageOptions: { globals: { __dirname: 'readonly' } },
+  },
+  {
+    ignores: [
+      'dist/*',
+      'web-build/*',
+      '.expo/*',
+      'coverage/*',
+      'public/content/**',
+      'public/katex/**',
+      'src/data/library.generated.ts',
+    ],
   },
 ]);

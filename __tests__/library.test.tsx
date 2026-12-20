@@ -3,12 +3,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import LibraryScreen from '../app/(tabs)/bibliotheque';
+import HomeScreen from '../app/(tabs)/index';
 import AnimationScreen from '../app/animation/[slug]';
 import FicheScreen from '../app/fiche/[slug]';
 import { AnimationFrame, SANDBOX } from '../src/components/AnimationFrame.web';
 import { FicheBody } from '../src/components/FicheBody.web';
-import { fitFrame, formatDate } from '../src/lib/library';
+import { RevisionSession } from '../src/components/RevisionSession';
+import { sampleChapters } from '../src/data/sampleChapters';
+import { sampleQuestions } from '../src/data/sampleQuestions';
+import { currentChapterId, fitFrame, formatDate } from '../src/lib/library';
 import { getQueuedReports, resetReports } from '../src/lib/reports';
+import { resetReviewStore, REVIEWS_KEY } from '../src/lib/reviewStore';
+import type { Question } from '../src/lib/types';
 import { animation, draft, fiche, setLibrary } from '../testUtils/libraryFixture';
 
 const mockPush = jest.fn();
@@ -31,6 +37,7 @@ beforeEach(async () => {
   mockReplace.mockClear();
   setLibrary();
   resetReports();
+  resetReviewStore();
   await AsyncStorage.clear();
 });
 
@@ -277,5 +284,103 @@ describe('animation viewer', () => {
   test('dates are written in French', () => {
     expect(formatDate('2026-12-20')).toBe('20 décembre 2026');
     expect(formatDate('2027-03-01')).toBe('1er mars 2027');
+  });
+});
+
+describe('home: "À lire dans le métro"', () => {
+  // A new user: nothing due; the next question of the bank is in "Nombres complexes".
+  const complexes = 'dev-mpsi-maths-complexes';
+
+  test('with 0 due, shows up to 2 verified items of the current chapter', async () => {
+    setLibrary([
+      fiche({ slug: 'a', title: 'Fiche A', chapter: complexes }),
+      animation({ slug: 'b', title: 'Animation B', chapter: complexes }),
+      fiche({ slug: 'c', title: 'Fiche C', chapter: complexes }),
+      fiche({ slug: 'd', title: 'Fiche D', chapter: 'dev-mpsi-maths-sommes' }),
+    ]);
+    await render(<HomeScreen />);
+
+    expect(await screen.findByText("0 question à revoir aujourd'hui")).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'À lire dans le métro' })).toBeOnTheScreen();
+    const libraryLinks = screen
+      .getAllByRole('link')
+      .map((link) => link.props.accessibilityLabel)
+      .filter((label: string) => /^(Fiche|Animation) :/.test(label));
+    expect(libraryLinks).toEqual(['Animation : Animation B', 'Fiche : Fiche A']);
+    await fireEvent.press(screen.getByRole('link', { name: 'Fiche : Fiche A' }));
+    expect(mockPush).toHaveBeenCalledWith('/fiche/a');
+  });
+
+  test('nothing when questions are due', async () => {
+    setLibrary([fiche({ chapter: complexes })]);
+    const due = { box: 1, dueAt: '2000-01-01T00:00:00.000Z', lastResult: 'a_revoir', seenCount: 1 };
+    await AsyncStorage.setItem(REVIEWS_KEY, JSON.stringify({ 'dev-q1': due }));
+    await render(<HomeScreen />);
+
+    expect(await screen.findByText("1 question à revoir aujourd'hui")).toBeOnTheScreen();
+    expect(screen.queryByText('À lire dans le métro')).not.toBeOnTheScreen();
+  });
+
+  test('nothing when the library has no verified item for the chapter', async () => {
+    setLibrary([draft(fiche({ chapter: complexes })), fiche({ chapter: 'dev-mpsi-maths-sommes' })]);
+    await render(<HomeScreen />);
+
+    expect(await screen.findByText("0 question à revoir aujourd'hui")).toBeOnTheScreen();
+    expect(screen.queryByText('À lire dans le métro')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: /^Fiche/ })).not.toBeOnTheScreen();
+  });
+
+  test('the current chapter: the next question, else the first one not mastered', () => {
+    const now = new Date();
+    expect(currentChapterId(sampleQuestions, sampleChapters, {}, now)).toBe(complexes);
+
+    const later = { box: 2, dueAt: '2999-01-01T00:00:00.000Z', lastResult: 'juste', seenCount: 1 };
+    const mastered = { ...later, box: 4 };
+    const allSeen = Object.fromEntries(
+      sampleQuestions.map((question) => [
+        question.id,
+        question.chapter_id === 'dev-mpsi-maths-ensembles' ? mastered : later,
+      ]),
+    ) as Parameters<typeof currentChapterId>[2];
+    expect(currentChapterId(sampleQuestions, sampleChapters, allSeen, now)).toBe(
+      'dev-mpsi-maths-sommes',
+    );
+  });
+});
+
+describe('correction: "Voir la fiche"', () => {
+  const question: Question = {
+    id: 't-1',
+    chapter_id: 'dev-mpsi-maths-complexes',
+    type: 'qcm',
+    enonce: 'Quel est le module de 1 + i ?',
+    choices: [
+      { texte: '√2', correct: true },
+      { texte: '2', correct: false },
+    ],
+    explication: '|1 + i| = √2.',
+    difficulte: 1,
+    statut: 'a_valider',
+  };
+
+  test('links to the verified fiche of the chapter once the correction is shown', async () => {
+    setLibrary([fiche({ slug: 'module' })]);
+    await render(<RevisionSession questions={[question]} onExit={jest.fn()} />);
+    expect(screen.queryByRole('link', { name: 'Voir la fiche' })).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: '2' }));
+    await fireEvent.press(screen.getByRole('link', { name: 'Voir la fiche' }));
+
+    expect(mockPush).toHaveBeenCalledWith('/fiche/module');
+  });
+
+  test('no link without a verified fiche for the chapter', async () => {
+    setLibrary([draft(fiche()), animation()]);
+    await render(<RevisionSession questions={[question]} onExit={jest.fn()} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: '2' }));
+
+    expect(screen.getByRole('link', { name: 'Signaler une erreur' })).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: 'Voir la fiche' })).not.toBeOnTheScreen();
   });
 });

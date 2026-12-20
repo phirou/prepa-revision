@@ -1,6 +1,8 @@
+import { router } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
+import { verifiedItems } from '../lib/library';
 import { useReducedMotion } from '../lib/motion';
 import type { QuestionResult } from '../lib/session';
 import type { Question } from '../lib/types';
@@ -41,6 +43,8 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
   const corrected = isQcm ? selected !== null : revealed;
   const correctChoices = question.choices.filter((c) => c.correct);
   const answerText = correctChoices.map((c) => c.texte).join(' · ');
+  /** A verified fiche of the question's chapter, to go over the lesson after the correction. */
+  const fiche = verifiedItems(question.chapter_id, 'fiche')[0];
 
   function choiceState(index: number): ChoiceState {
     if (selected === null) return 'idle';
@@ -99,6 +103,12 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
 
         {!isQcm && revealed ? (
           <Feedback answer={answerText} explication={question.explication} />
+        ) : null}
+
+        {corrected && fiche ? (
+          <View style={styles.ficheLink}>
+            <TextLink label="Voir la fiche" onPress={() => router.push(`/fiche/${fiche.slug}`)} />
+          </View>
         ) : null}
 
         {corrected ? (
@@ -168,6 +178,7 @@ const useStyles = createStyles(({ colors }) => ({
   },
   actionsEmpty: { padding: 0, borderTopWidth: 0 },
   actionsInner: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center' },
+  ficheLink: { alignSelf: 'center', marginBottom: -spacing.md },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
 }));

@@ -1,7 +1,10 @@
 import { Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-/** The few pictograms of the app, drawn on a 24 × 24 grid. Filled shapes, one color. */
+/**
+ * The few pictograms of the app, drawn on a 24 × 24 grid. Filled shapes, one color; an inner
+ * shape is a hole (even-odd fill).
+ */
 const PATHS = {
   // Réviser: a lightning bolt (a short burst of work).
   bolt: 'M13.6 2.2 5 13.4c-.4.5 0 1.2.6 1.2h4.6l-1.2 6.6c-.1.8.9 1.2 1.4.6L19 10.6c.4-.5 0-1.2-.6-1.2h-4.6l1.2-6.6c.1-.8-.9-1.2-1.4-.6Z',
@@ -13,6 +16,12 @@ const PATHS = {
   // Compte: a head and shoulders.
   person:
     'M12 12a4.2 4.2 0 1 0 0-8.4A4.2 4.2 0 0 0 12 12Zm0 2c-3.9 0-7.2 2-7.9 4.9-.2.8.4 1.5 1.2 1.5h13.4c.8 0 1.4-.7 1.2-1.5C19.2 16 15.9 14 12 14Z',
+  // A fiche: a page with a folded corner and two lines (the lines are cut out).
+  fiche:
+    'M6.5 2.5h7.7c.5 0 .9.2 1.2.5l3.6 3.6c.3.3.5.7.5 1.2V20c0 .8-.7 1.5-1.5 1.5H6.5C5.7 21.5 5 20.8 5 20V4c0-.8.7-1.5 1.5-1.5ZM8.5 12a1 1 0 0 0 0 2h7a1 1 0 1 0 0-2h-7Zm0 4a1 1 0 0 0 0 2h4.5a1 1 0 1 0 0-2H8.5Z',
+  // An animation: a play mark cut out of a disc.
+  animation:
+    'M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19Zm-1.6 5.7c-.7-.4-1.6.1-1.6.9v5.8c0 .8.9 1.3 1.6.9l4.8-2.9c.7-.4.7-1.4 0-1.8l-4.8-2.9Z',
   // Streak: a flame.
   flame:
     'M12.3 2.3c-.3-.3-.9-.2-1 .3-.5 2.3-1.7 3.7-3 5.2C6.8 9.5 5.3 11.3 5.3 14.3a6.7 6.7 0 0 0 13.4 0c0-2-.8-3.7-1.8-5.1-.3-.4-.9-.4-1.1.1-.3.7-.7 1.3-1.3 1.8 0-3.4-.8-6.8-2.2-8.8Z',
@@ -36,7 +45,7 @@ type Props = { name: IconName; color: string; size?: number };
 export function Icon({ name, color, size = 24 }: Props) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" {...HIDDEN}>
-      <Path d={PATHS[name]} fill={color} />
+      <Path d={PATHS[name]} fill={color} fillRule="evenodd" />
     </Svg>
   );
 }

@@ -158,3 +158,16 @@ export function currentChapterId(
   );
   return open?.id ?? null;
 }
+
+/**
+ * The size of an animation's frame in the space available: as large as possible at its aspect
+ * ratio (width / height), or all the space when it has none.
+ */
+export function fitFrame(
+  space: { width: number; height: number },
+  aspect: number | null,
+): { width: number; height: number } {
+  if (!aspect) return { width: space.width, height: space.height };
+  const width = Math.min(space.width, space.height * aspect);
+  return { width: Math.floor(width), height: Math.floor(width / aspect) };
+}

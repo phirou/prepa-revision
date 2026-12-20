@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { PrimaryButton } from '../src/components/PrimaryButton';
+import { TextLink } from '../src/components/TextLink';
 import { sampleQuestions } from '../src/data/sampleQuestions';
 import { APP_NAME } from '../src/lib/appConfig';
+import { useAuth } from '../src/lib/auth';
 import { useReviews } from '../src/lib/reviewStore';
 import { countDue } from '../src/lib/scheduler';
 import { useNow } from '../src/lib/useNow';
@@ -16,6 +18,7 @@ function dueLabel(count: number): string {
 export default function HomeScreen() {
   const { states, loaded } = useReviews();
   const now = useNow();
+  const auth = useAuth();
 
   return (
     <View style={styles.container}>
@@ -27,6 +30,16 @@ export default function HomeScreen() {
         </Text>
       </View>
       <PrimaryButton label="Réviser" onPress={() => router.push('/session')} />
+      <View style={styles.links}>
+        {/* The account is optional, and hidden altogether in a build without Supabase keys. */}
+        {auth.status !== 'disabled' ? (
+          <TextLink
+            label={auth.status === 'signedIn' ? 'Mon compte' : 'Compte (optionnel)'}
+            onPress={() => router.push('/compte')}
+          />
+        ) : null}
+        <TextLink muted label="Confidentialité" onPress={() => router.push('/confidentialite')} />
+      </View>
     </View>
   );
 }
@@ -42,6 +55,9 @@ const styles = StyleSheet.create({
   },
   header: {
     gap: spacing.sm,
+  },
+  links: {
+    alignItems: 'center',
   },
   title: {
     fontSize: 32,

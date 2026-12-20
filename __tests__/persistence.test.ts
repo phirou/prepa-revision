@@ -67,6 +67,7 @@ describe('review store', () => {
     await setJSON(REVIEWS_KEY, { good, badBox: { ...good, box: 9 }, notAnObject: 'x' });
 
     await loadReviews();
-    expect(getReviews().states).toEqual({ good });
+    // Since sync exists, a state saved without `updatedAt` gets one when it is loaded.
+    expect(getReviews().states).toEqual({ good: { ...good, updatedAt: expect.any(String) } });
   });
 });

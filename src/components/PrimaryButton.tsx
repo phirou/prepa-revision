@@ -5,23 +5,34 @@ import { colors, radius, spacing, tapTarget } from '../theme';
 type Props = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary';
+  /** "danger" is for destructive actions (delete account). */
+  variant?: 'primary' | 'secondary' | 'danger';
+  disabled?: boolean;
 };
 
-export function PrimaryButton({ label, onPress, variant = 'primary' }: Props) {
-  const secondary = variant === 'secondary';
+export function PrimaryButton({ label, onPress, variant = 'primary', disabled = false }: Props) {
+  const secondary = variant !== 'primary';
+  const danger = variant === 'danger';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         secondary && styles.secondary,
+        danger && styles.danger,
+        disabled && styles.disabled,
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.label, secondary && styles.secondaryLabel]}>{label}</Text>
+      <Text
+        style={[styles.label, secondary && styles.secondaryLabel, danger && styles.dangerLabel]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -41,6 +52,12 @@ const styles = StyleSheet.create({
   secondary: {
     backgroundColor: colors.surface,
   },
+  danger: {
+    borderColor: colors.danger,
+  },
+  disabled: {
+    opacity: 0.4,
+  },
   pressed: {
     opacity: 0.8,
   },
@@ -52,5 +69,8 @@ const styles = StyleSheet.create({
   },
   secondaryLabel: {
     color: colors.primary,
+  },
+  dangerLabel: {
+    color: colors.danger,
   },
 });

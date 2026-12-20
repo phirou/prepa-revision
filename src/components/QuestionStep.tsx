@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import type { QuestionResult } from '../lib/session';
@@ -8,6 +8,9 @@ import { ChoiceButton, type ChoiceState } from './ChoiceButton';
 import { Feedback } from './Feedback';
 import { PrimaryButton } from './PrimaryButton';
 import { QuestionCard } from './QuestionCard';
+import { ReportSheet } from './ReportSheet';
+import { TextLink } from './TextLink';
+import { Toast } from './Toast';
 
 type Props = {
   question: Question;
@@ -24,10 +27,15 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [graded, setGraded] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [thanked, setThanked] = useState(false);
+  const hideThanks = useCallback(() => setThanked(false), []);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const isQcm = question.type === 'qcm';
   const answered = isQcm ? selected !== null : graded;
+  /** The correction (answer + explanation) is on screen: the moment an error can be spotted. */
+  const corrected = isQcm ? selected !== null : revealed;
   const correctChoices = question.choices.filter((c) => c.correct);
   const answerText = correctChoices.map((c) => c.texte).join(' · ');
 
@@ -89,7 +97,22 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
         {!isQcm && revealed ? (
           <Feedback answer={answerText} explication={question.explication} />
         ) : null}
+
+        {corrected ? (
+          <TextLink muted label="Signaler une erreur" onPress={() => setReporting(true)} />
+        ) : null}
       </ScrollView>
+
+      {thanked ? <Toast message="Merci, c'est noté." onHide={hideThanks} /> : null}
+      <ReportSheet
+        visible={reporting}
+        questionId={question.id}
+        onClose={() => setReporting(false)}
+        onSent={() => {
+          setReporting(false);
+          setThanked(true);
+        }}
+      />
 
       <View style={styles.actions}>
         {answered ? (

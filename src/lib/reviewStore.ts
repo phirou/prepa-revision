@@ -1,15 +1,17 @@
 // The user's review states: one in-memory copy shared by all screens, saved on the device
-// after every answer. Before an account exists, progress lives here (PRODUCT.md §4).
+// after every answer. The device is always written first; with an account, sync.ts then
+// copies the changes to Supabase in the background (PRODUCT.md §4).
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { grade, reviewOf, type ReviewState, type ReviewStates } from './scheduler';
+import { grade, reviewOf } from './scheduler';
 import type { QuestionResult } from './session';
-import { getJSON, setJSON } from './storage';
+import { getJSON, removeKey, setJSON } from './storage';
+import { migrateSaved, type SyncedReviews } from './syncCore';
 
 export const REVIEWS_KEY = 'reviews.v1';
 
 export type ReviewsSnapshot = {
-  states: ReviewStates;
+  states: SyncedReviews;
   /** False until the saved states have been read from the device. */
   loaded: boolean;
 };
@@ -19,39 +21,27 @@ const EMPTY: ReviewsSnapshot = { states: {}, loaded: false };
 let snapshot = EMPTY;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+const answerListeners = new Set<(questionId: string) => void>();
 
 function publish(next: ReviewsSnapshot) {
   snapshot = next;
   listeners.forEach((listener) => listener());
 }
 
-function isReviewState(value: unknown): value is ReviewState {
-  if (typeof value !== 'object' || value === null) return false;
-  const state = value as Record<string, unknown>;
-  return (
-    typeof state.box === 'number' &&
-    [1, 2, 3, 4, 5].includes(state.box) &&
-    typeof state.dueAt === 'string' &&
-    !Number.isNaN(Date.parse(state.dueAt)) &&
-    (state.lastResult === 'juste' || state.lastResult === 'a_revoir') &&
-    typeof state.seenCount === 'number'
-  );
-}
-
-/** Keeps only well-formed entries, so corrupted or outdated saved data cannot break the app. */
-function sanitize(saved: unknown): ReviewStates {
-  if (typeof saved !== 'object' || saved === null) return {};
-  return Object.fromEntries(Object.entries(saved).filter(([, value]) => isReviewState(value)));
-}
-
 export function getReviews(): ReviewsSnapshot {
   return snapshot;
 }
 
-/** Reads the saved states from the device, once. Safe to call from every screen. */
+/**
+ * Reads the saved states from the device, once. Safe to call from every screen.
+ * States saved by an older version of the app are brought to the current format, and saved
+ * back, without losing anything (see migrateSaved).
+ */
 export function loadReviews(): Promise<void> {
-  loading ??= getJSON<unknown>(REVIEWS_KEY).then((saved) => {
-    publish({ states: sanitize(saved), loaded: true });
+  loading ??= getJSON<unknown>(REVIEWS_KEY).then(async (saved) => {
+    const { states, migrated } = migrateSaved(saved, new Date());
+    publish({ states, loaded: true });
+    if (migrated) await setJSON(REVIEWS_KEY, states);
   });
   return loading;
 }
@@ -66,10 +56,44 @@ export async function recordReview(
   await loadReviews();
   const states = {
     ...snapshot.states,
-    [questionId]: grade(reviewOf(snapshot.states, questionId), result, now),
+    [questionId]: {
+      ...grade(reviewOf(snapshot.states, questionId), result, now),
+      updatedAt: now.toISOString(),
+    },
   };
   publish({ states, loaded: true });
+  const saved = await setJSON(REVIEWS_KEY, states);
+  answerListeners.forEach((listener) => listener(questionId));
+  return saved;
+}
+
+/** Calls `listener` after each answer is saved on the device. Returns the unsubscribe function. */
+export function onReviewRecorded(listener: (questionId: string) => void): () => void {
+  answerListeners.add(listener);
+  return () => {
+    answerListeners.delete(listener);
+  };
+}
+
+/**
+ * Replaces the states with `change(current)` and saves. For sync: `change` runs on the
+ * states as they are right now, so an answer given a moment ago is never lost.
+ */
+export async function updateReviews(
+  change: (current: SyncedReviews) => SyncedReviews,
+): Promise<boolean> {
+  await loadReviews();
+  const states = change(snapshot.states);
+  publish({ states, loaded: true });
   return setJSON(REVIEWS_KEY, states);
+}
+
+/** Erases all progress, in memory and on the device (sign-out or account deletion). */
+export async function clearReviews(): Promise<boolean> {
+  // Let a load in flight finish first, or it would bring the erased states back.
+  await loadReviews();
+  publish({ states: {}, loaded: true });
+  return removeKey(REVIEWS_KEY);
 }
 
 /** Forgets the in-memory copy, as an app restart does. Saved data is untouched. For tests. */

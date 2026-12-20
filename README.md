@@ -64,6 +64,26 @@ One workflow, `.github/workflows/ci.yml`, with two jobs:
 
 Pages must be enabled once: Settings → Pages → Source: **GitHub Actions**.
 
+## Supabase (optional backend)
+
+Supabase adds three things: optional accounts (email + password), sync of the revision
+progress between devices, and the "Signaler une erreur" reports. The app works fully without
+it: with no keys, the account UI is hidden and reports wait on the device.
+
+- **Keys:** copy `.env.example` to `.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and
+  `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Both are public (they ship in the web bundle); access is
+  enforced by row-level security. Never use the `service_role` key in this repository.
+- **Deploy:** the `deploy` job reads the same two names from the repository **variables**
+  (Settings → Secrets and variables → Actions → Variables). The `test` job needs no keys.
+- **Database:** the schema, RLS policies and the `delete_my_account` function live in
+  `supabase/migrations/`. Apply them with `npx supabase link` then `npx supabase db push`.
+- **Auth settings (dashboard):** Site URL `https://phirou.github.io/prepa-revision`, and the
+  redirect URLs `https://phirou.github.io/prepa-revision/**` (plus `http://localhost:8081/**`
+  for local work); minimum password length 8.
+- **Offline-first:** every answer is saved on the device first (`src/lib/reviewStore.ts`),
+  then synced (`src/lib/sync.ts`, rules in `src/lib/syncCore.ts`: per question, the latest
+  answer wins). `app/confidentialite.tsx` lists what is stored: keep it true when this changes.
+
 ## Folders
 
 | Folder            | Purpose                                                                                                                                                                 |
@@ -76,6 +96,8 @@ Pages must be enabled once: Settings → Pages → Source: **GitHub Actions**.
 | `public/`         | Files copied as-is into the web build: PWA `manifest.json` and its icons.                                                                                               |
 | `assets/`         | Native app icons, splash and favicon.                                                                                                                                   |
 | `__tests__/`      | Jest tests.                                                                                                                                                             |
+| `testUtils/`      | Test helpers (an in-memory fake of the Supabase client).                                                                                                                |
+| `supabase/`       | Supabase CLI project: `migrations/` (schema, RLS) and the local-only `config.jsonc`.                                                                                    |
 
 ## Renaming
 

@@ -16,7 +16,11 @@ export default function SessionScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {/* DEV placeholders (statut "a_valider") until the validated bank exists. */}
-      <ScheduledSession bank={sampleQuestions} onExit={goHome} />
+      <ScheduledSession
+        bank={sampleQuestions}
+        onExit={goHome}
+        onCreateAccount={() => router.push('/compte')}
+      />
     </SafeAreaView>
   );
 }

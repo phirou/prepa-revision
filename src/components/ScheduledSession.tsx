@@ -14,6 +14,8 @@ type Props = {
   onExit: () => void;
   /** Maximum number of questions. Defaults to the scheduler's session size. */
   size?: number;
+  /** Opens the account screen, from the light invitation on the summary. */
+  onCreateAccount?: () => void;
 };
 
 /**
@@ -27,7 +29,13 @@ export function ScheduledSession(props: Props) {
   return <LoadedSession {...props} states={states} />;
 }
 
-function LoadedSession({ bank, onExit, size, states }: Props & { states: ReviewStates }) {
+function LoadedSession({
+  bank,
+  onExit,
+  size,
+  onCreateAccount,
+  states,
+}: Props & { states: ReviewStates }) {
   // Built once per visit: answering must not reshuffle the session in progress.
   const [questions] = useState(() => buildSession(bank, states, new Date(), size));
 
@@ -54,6 +62,7 @@ function LoadedSession({ bank, onExit, size, states }: Props & { states: ReviewS
     <RevisionSession
       questions={questions}
       onExit={onExit}
+      onCreateAccount={onCreateAccount}
       onAnswer={(question, result) => void recordReview(question.id, result, new Date())}
     />
   );

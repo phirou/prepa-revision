@@ -30,6 +30,8 @@ export type Palette = {
   /** Highlighter yellow: the XP bar. Never used for text (see goldText). */
   gold: string;
   goldLedge: string;
+  /** The empty part of the XP bar: the yellow fill stands out from it at 3:1 at least. */
+  goldTrack: string;
   onGold: string;
   /** XP figures written on the page. */
   goldText: string;
@@ -63,6 +65,7 @@ export const palettes: Record<Scheme, Palette> = {
     accentSoft: '#E7E4FB',
     gold: '#FFC53D',
     goldLedge: '#C98A00',
+    goldTrack: '#67629A',
     onGold: '#3D2900',
     goldText: '#7A5200',
     goldSoft: '#FFF1CC',
@@ -91,6 +94,7 @@ export const palettes: Record<Scheme, Palette> = {
     accentSoft: '#2B2963',
     gold: '#FFCB47',
     goldLedge: '#B8860B',
+    goldTrack: '#2F2D66',
     onGold: '#3D2900',
     goldText: '#FFCB47',
     goldSoft: '#3B3115',

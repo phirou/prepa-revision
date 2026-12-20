@@ -33,6 +33,7 @@ the game (XP, streak, badges) is what a student adds on top: highlighter, a stam
 | `accent` / `accentLedge` / `onAccent` | `#4136C9` | `#AAA4FF` | The ink; the edge under a button; text on the ink |
 | `accentSoft`                          | `#E7E4FB` | `#2B2963` | Tinted backgrounds (selected tab, question kind)  |
 | `gold` / `goldLedge` / `onGold`       | `#FFC53D` | `#FFCB47` | XP bar and "+X XP" (a fill, never text)           |
+| `goldTrack`                           | `#67629A` | `#2F2D66` | Empty part of the XP bar (3:1 against `gold`)     |
 | `goldText`                            | `#7A5200` | `#FFCB47` | XP figures written on the page                    |
 | `flame` / `flameText` / `flameSoft`   | `#F2681C` | `#FF8E47` | Streak                                            |
 | `success` / `successSoft`             | `#1B7A3E` | `#74DD96` | Right answer, mastery                             |
@@ -43,9 +44,10 @@ Contrast is checked by a test (`__tests__/theme.test.tsx`): every text/backgroun
 components use is at least 4.5:1 in both themes, and control outlines at least 3:1. If you
 change a color, that test tells you what broke.
 
-The XP bar's yellow fill does not reach 3:1 against its track in the light theme. That is
-accepted because the bar is never the only carrier: the figure ("120 / 300 XP") is always
-written next to it, and the bar exposes its value to screen readers.
+The XP bar has its own track (`goldTrack`). On the light lavender `track` the yellow fill
+would reach only 1.2:1, so in the light theme the highlighter runs in a darker ink groove
+(3.5:1). In the dark theme `goldTrack` equals `track`. The figure ("120 / 300 XP") is
+written next to the bar anyway.
 
 ### Type (`typeScale`, used as `text.*`)
 

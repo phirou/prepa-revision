@@ -131,6 +131,7 @@ const SHAPE_PAIRS: [keyof Palette, keyof Palette][] = [
   ['borderStrong', 'surface'],
   ['accent', 'track'],
   ['success', 'track'],
+  ['gold', 'goldTrack'], // the XP bar
 ];
 
 describe.each(['light', 'dark'] as const)('%s palette, WCAG AA', (scheme) => {

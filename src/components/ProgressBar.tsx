@@ -69,7 +69,7 @@ const useStyles = createStyles(({ colors }) => ({
     overflow: 'hidden',
   },
   // The XP bar is a highlighter stroke: thick, with squarer ends.
-  goldTrack: { height: 16, borderRadius: radius.sm },
+  goldTrack: { height: 16, borderRadius: radius.sm, backgroundColor: colors.goldTrack },
   fill: { height: '100%', borderRadius: radius.pill },
   accent: { backgroundColor: colors.accent },
   success: { backgroundColor: colors.success },

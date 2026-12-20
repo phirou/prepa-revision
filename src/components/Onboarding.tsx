@@ -58,9 +58,7 @@ export function Onboarding({ onDone }: Props) {
               Des sessions courtes, une question à la fois, d’une seule main : dans le métro, entre
               deux cours, avant une colle.
             </Text>
-            <Text style={styles.body}>
-              Des questions conformes au programme, relues avant d’être publiées.
-            </Text>
+            <Text style={styles.body}>Le contenu est en cours de construction.</Text>
             <Text style={styles.body}>
               Ce que tu rates revient vite. Ce que tu sais s’espace de plus en plus.
             </Text>

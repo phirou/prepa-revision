@@ -6,3 +6,6 @@ coverage/
 package-lock.json
 ios/
 android/
+supabase/config.jsonc
+supabase/README.md
+supabase/.temp/

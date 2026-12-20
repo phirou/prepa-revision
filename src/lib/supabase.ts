@@ -43,8 +43,9 @@ export function getSupabase(): SupabaseClient | null {
       persistSession: true,
       autoRefreshToken: true,
       flowType: 'pkce',
-      // Web: email confirmation and password reset links come back with a code in the URL.
-      detectSessionInUrl: isWeb,
+      // Email links come back with ?code= in the URL. initAuth (src/lib/auth.ts) exchanges it
+      // itself, to know when it fails and to clean the address bar.
+      detectSessionInUrl: false,
     },
   });
 

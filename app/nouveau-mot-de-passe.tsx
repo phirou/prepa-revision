@@ -11,6 +11,7 @@ import {
   updatePassword,
   useAuth,
   useLinkError,
+  useLinkState,
   validatePassword,
 } from '../src/lib/auth';
 import { colors } from '../src/theme';
@@ -21,7 +22,10 @@ import { colors } from '../src/theme';
  */
 export default function NewPasswordScreen() {
   const auth = useAuth();
+  const link = useLinkState();
   const linkError = useLinkError();
+  // Opening the reset link: wait for the session before saying the link is not valid.
+  const status = link === 'pending' ? 'loading' : auth.status;
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
@@ -51,11 +55,13 @@ export default function NewPasswordScreen() {
 
   return (
     <Screen title="Nouveau mot de passe">
-      {auth.status === 'disabled' ? (
+      {status === 'disabled' ? (
         <Text style={styles.body}>Les comptes ne sont pas activés dans cette version.</Text>
       ) : null}
 
-      {auth.status === 'signedOut' ? (
+      {link === 'pending' ? <Text style={styles.body}>Connexion en cours…</Text> : null}
+
+      {status === 'signedOut' ? (
         <>
           <Notice kind="error">
             {linkError ??
@@ -68,7 +74,7 @@ export default function NewPasswordScreen() {
         </>
       ) : null}
 
-      {auth.status === 'signedIn' ? (
+      {status === 'signedIn' ? (
         <>
           <Text style={styles.body}>Choisis un nouveau mot de passe pour {auth.email}.</Text>
           <TextField

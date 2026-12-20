@@ -49,6 +49,15 @@ export function createFakeSupabase() {
       data: {},
       error: state.online ? null : AUTH_NETWORK_ERROR,
     })),
+    /** The code `valid-code` signs in `linked-user`; any other code is refused. */
+    exchangeCodeForSession: jest.fn(async (code: string) => {
+      if (!state.online) return { data: { session: null }, error: AUTH_NETWORK_ERROR };
+      if (code !== 'valid-code') {
+        return { data: { session: null }, error: { code: 'bad_code_verifier', status: 400 } };
+      }
+      setSession({ user: { id: 'linked-user', email: 'linked@example.test' } }, 'SIGNED_IN');
+      return { data: { session: state.session }, error: null };
+    }),
     updateUser: jest.fn(async (_attributes: unknown) => ({
       data: {},
       error: state.online ? null : AUTH_NETWORK_ERROR,

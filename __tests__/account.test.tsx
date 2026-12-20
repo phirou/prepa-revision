@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import CompteScreen from '../app/compte';
 import HomeScreen from '../app/index';
@@ -8,10 +8,17 @@ import { deleteAccountAndClear } from '../src/lib/account';
 import {
   authErrorMessage,
   buildWebUrl,
+  consumeAuthCode,
+  EMAIL_CONFIRMED_MESSAGE,
   getAuth,
+  getLinkState,
   initAuth,
+  readAuthCode,
   resetAuthStore,
+  servedBasePath,
+  urlWithoutCode,
   validateSignUp,
+  webAppUrl,
 } from '../src/lib/auth';
 import { getReviews, recordReview, resetReviewStore } from '../src/lib/reviewStore';
 import { getSupabase } from '../src/lib/supabase';
@@ -100,6 +107,93 @@ describe('messages and validation', () => {
     expect(buildWebUrl('http://localhost:8081', '', '/nouveau-mot-de-passe')).toBe(
       'http://localhost:8081/nouveau-mot-de-passe',
     );
+  });
+});
+
+describe('email link URLs follow the base path the app is really served under', () => {
+  const BASE = '/prepa-revision';
+
+  test('local dev serves the app at the root: no base path in the link', () => {
+    const devPage = { origin: 'http://localhost:8081', pathname: '/compte' };
+    expect(webAppUrl(devPage, BASE, '/compte')).toBe('http://localhost:8081/compte');
+    expect(webAppUrl(devPage, BASE, '/nouveau-mot-de-passe')).toBe(
+      'http://localhost:8081/nouveau-mot-de-passe',
+    );
+    expect(webAppUrl({ ...devPage, pathname: '/' }, BASE, '/compte')).toBe(
+      'http://localhost:8081/compte',
+    );
+  });
+
+  test('the GitHub Pages build is served under /prepa-revision: the link keeps it', () => {
+    const pagesPage = { origin: 'https://phirou.github.io', pathname: '/prepa-revision/compte' };
+    expect(webAppUrl(pagesPage, BASE, '/compte')).toBe(
+      'https://phirou.github.io/prepa-revision/compte',
+    );
+    expect(webAppUrl({ ...pagesPage, pathname: '/prepa-revision' }, BASE, '/compte')).toBe(
+      'https://phirou.github.io/prepa-revision/compte',
+    );
+    expect(webAppUrl({ ...pagesPage, pathname: '/prepa-revision/' }, BASE, '/x')).toBe(
+      'https://phirou.github.io/prepa-revision/x',
+    );
+  });
+
+  test('only a whole path segment counts as the base path', () => {
+    expect(servedBasePath(BASE, '/prepa-revisionnaire/compte')).toBe('');
+    expect(servedBasePath('', '/prepa-revision/compte')).toBe('');
+    expect(servedBasePath('/prepa-revision/', '/prepa-revision/compte')).toBe('/prepa-revision');
+  });
+
+  test('the code is read from the query string and removed from the address', () => {
+    expect(readAuthCode('?code=abc')).toBe('abc');
+    expect(readAuthCode('')).toBeNull();
+    expect(urlWithoutCode('http://localhost:8081/compte?code=abc')).toBe(
+      'http://localhost:8081/compte',
+    );
+    expect(urlWithoutCode('https://phirou.github.io/prepa-revision/compte?code=abc&x=1')).toBe(
+      'https://phirou.github.io/prepa-revision/compte?x=1',
+    );
+  });
+});
+
+describe('opening the confirmation link', () => {
+  test('a refused code (other browser, used link) says the email is confirmed, sign-in form below', async () => {
+    await render(<CompteScreen />);
+    await screen.findByRole('button', { name: 'Créer mon compte' });
+
+    let ok = true;
+    await act(async () => {
+      ok = await consumeAuthCode('code-from-another-browser');
+    });
+
+    expect(ok).toBe(false);
+    expect(getLinkState()).toBe('failed');
+    expect(await screen.findByText(EMAIL_CONFIRMED_MESSAGE)).toBeOnTheScreen();
+    expect(EMAIL_CONFIRMED_MESSAGE).toBe(
+      'Ton e-mail est confirmé. Connecte-toi avec ton mot de passe.',
+    );
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Créer mon compte' })).toBeNull();
+    expect(screen.queryByText(/bad_code_verifier/)).toBeNull();
+
+    // Signing in by hand then works, and the message goes away.
+    await type('E-mail', 'eleve@example.test');
+    await type('Mot de passe', 'motdepasse');
+    await press('Se connecter');
+    expect(await screen.findByText('eleve@example.test')).toBeOnTheScreen();
+    expect(getLinkState()).toBe('none');
+  });
+
+  test('a valid code signs the user in', async () => {
+    await render(<CompteScreen />);
+    await screen.findByRole('button', { name: 'Créer mon compte' });
+
+    await act(async () => {
+      await consumeAuthCode('valid-code');
+    });
+
+    expect(await screen.findByText('linked@example.test')).toBeOnTheScreen();
+    expect(getAuth().userId).toBe('linked-user');
+    expect(screen.queryByText(EMAIL_CONFIRMED_MESSAGE)).toBeNull();
   });
 });
 

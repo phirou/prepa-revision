@@ -21,9 +21,23 @@ const INITIAL: AuthState = {
 };
 const SIGNED_OUT: AuthState = { status: 'signedOut', userId: null, email: null };
 
+/**
+ * The code of an email link (sign-up confirmation, password reset) being turned into a session.
+ * none: no link, or it worked. pending: exchange running. failed: the code was refused (link
+ * opened in another browser than the one that asked, or already used).
+ */
+export type LinkState = 'none' | 'pending' | 'failed';
+
 let state = INITIAL;
+let linkState: LinkState = 'none';
 let unsubscribeFromSupabase: (() => void) | null = null;
 const listeners = new Set<() => void>();
+
+function setLinkState(next: LinkState) {
+  if (next === linkState) return;
+  linkState = next;
+  listeners.forEach((listener) => listener());
+}
 
 function publish(next: AuthState) {
   if (next.status === state.status && next.userId === state.userId && next.email === state.email)
@@ -53,6 +67,8 @@ export function initAuth() {
   const supabase = getSupabase();
   if (!supabase) return;
   const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    // Signed in by hand after a refused link: the "link refused" message is no longer needed.
+    if (session && linkState === 'failed') setLinkState('none');
     publish(
       session
         ? { status: 'signedIn', userId: session.user.id, email: session.user.email ?? null }
@@ -60,6 +76,51 @@ export function initAuth() {
     );
   });
   unsubscribeFromSupabase = () => data.subscription.unsubscribe();
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const code = readAuthCode(window.location.search);
+    if (code) {
+      void consumeAuthCode(code).finally(() => {
+        // The code works once: take it out of the address bar (and of a later reload).
+        window.history.replaceState(window.history.state, '', urlWithoutCode(window.location.href));
+      });
+    }
+  }
+}
+
+/** The `code` of an email link in a query string, or null. */
+export function readAuthCode(search: string): string | null {
+  return new URLSearchParams(search).get('code') || null;
+}
+
+/** The same URL without its `code` parameter. */
+export function urlWithoutCode(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete('code');
+  return url.toString();
+}
+
+/** Shown on /compte when the code of the confirmation link is refused (the email is confirmed). */
+export const EMAIL_CONFIRMED_MESSAGE =
+  'Ton e-mail est confirmé. Connecte-toi avec ton mot de passe.';
+
+/**
+ * Turns the code of an email link into a session. On success the session arrives through
+ * onAuthStateChange; on failure the link state says so, for a clear message. Never throws.
+ */
+export async function consumeAuthCode(code: string): Promise<boolean> {
+  const supabase = getSupabase();
+  if (!supabase) return false;
+  setLinkState('pending');
+  let ok = false;
+  try {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    ok = !error;
+  } catch {
+    ok = false;
+  }
+  setLinkState(ok ? 'none' : 'failed');
+  return ok;
 }
 
 /** Back to the state of a fresh app start. For tests. */
@@ -67,11 +128,21 @@ export function resetAuthStore() {
   unsubscribeFromSupabase?.();
   unsubscribeFromSupabase = null;
   state = INITIAL;
+  linkState = 'none';
 }
 
 /** The account state, live. */
 export function useAuth(): AuthState {
   return useSyncExternalStore(subscribeAuth, getAuth, () => INITIAL);
+}
+
+export function getLinkState(): LinkState {
+  return linkState;
+}
+
+/** Where the code of an email link stands, live. */
+export function useLinkState(): LinkState {
+  return useSyncExternalStore(subscribeAuth, getLinkState, () => 'none');
 }
 
 // ------------------------------------------------------------------------------------------
@@ -84,12 +155,33 @@ export function buildWebUrl(origin: string, basePath: string, path: string): str
 }
 
 /**
+ * The base path the page is really served under: the configured one (experiments.baseUrl)
+ * only when the current path is inside it. The dev server serves the app at the root, the
+ * GitHub Pages build under /prepa-revision, and both builds carry the same configured value.
+ */
+export function servedBasePath(configured: string, pathname: string): string {
+  const base = configured.replace(/\/+$/, '');
+  if (base === '') return '';
+  return pathname === base || pathname.startsWith(`${base}/`) ? base : '';
+}
+
+/** Absolute URL of a route of the app, for the page at `location`. */
+export function webAppUrl(
+  location: { origin: string; pathname: string },
+  configuredBase: string,
+  path: string,
+): string {
+  return buildWebUrl(location.origin, servedBasePath(configuredBase, location.pathname), path);
+}
+
+/**
  * Absolute URL of a screen of this very app, for the links in confirmation and reset emails.
  * Web: built from the page the user is on, so it is right in dev, preview and production.
+ * (expo-linking's createURL ignores the base path on web, so it is wrong on GitHub Pages.)
  */
 export function appUrl(path: string): string {
   if (Platform.OS === 'web') {
-    return buildWebUrl(window.location.origin, process.env.EXPO_BASE_URL ?? '', path);
+    return webAppUrl(window.location, process.env.EXPO_BASE_URL ?? '', path);
   }
   return Linking.createURL(path);
 }

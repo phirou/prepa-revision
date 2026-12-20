@@ -22,8 +22,8 @@ type Mode = 'inscription' | 'connexion' | 'oubli';
 type Message = { kind: 'error' | 'info'; text: string };
 
 /** Signed out: create an account, sign in, or ask for a password-reset link. */
-export function AccountForms() {
-  const [mode, setMode] = useState<Mode>('inscription');
+export function AccountForms({ initialMode = 'inscription' }: { initialMode?: Mode }) {
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');

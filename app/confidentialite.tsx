@@ -7,7 +7,7 @@ import { isSupabaseConfigured } from '../src/lib/supabase';
 import { colors, radius, spacing } from '../src/theme';
 
 // This page describes what the code really stores. Update it with every change to
-// src/lib/reviewStore.ts, src/lib/auth.ts or supabase/migrations. No legal boilerplate here.
+// src/lib/reviewStore.ts, auth.ts, reports.ts or supabase/migrations. No legal boilerplate here.
 
 function Section({ title, lines }: { title: string; lines: string[] }) {
   return (
@@ -55,6 +55,16 @@ export default function PrivacyScreen() {
       )}
 
       <Section
+        title="Signalements d’erreur"
+        lines={[
+          'Quand tu signales une erreur : l’identifiant de la question, le type de problème, ton commentaire s’il y en a un, la date d’envoi et, si tu es connecté, l’identifiant de ton compte.',
+          isSupabaseConfigured
+            ? 'Ils servent à corriger les questions. N’y écris pas d’infos personnelles.'
+            : 'Dans cette version, ils restent sur cet appareil et ne sont pas envoyés.',
+        ]}
+      />
+
+      <Section
         title="Ce qui n’est pas collecté"
         lines={[
           'Pas de nom, pas d’âge, pas de classe. La case « 15 ans ou plus » n’est pas enregistrée.',
@@ -67,14 +77,15 @@ export default function PrivacyScreen() {
           <Section
             title="Où sont les données"
             lines={[
-              'Les données de compte sont stockées chez Supabase, dans l’Union européenne (région Irlande).',
-              'Sur cet appareil : ta progression et, si tu es connecté, ta session.',
+              'Les comptes, la progression synchronisée et les signalements sont stockés chez Supabase, dans l’Union européenne (région Irlande).',
+              'Sur cet appareil : ta progression, les signalements pas encore envoyés et, si tu es connecté, ta session.',
             ]}
           />
           <Section
             title="Supprimer tes données"
             lines={[
               'Dans Compte, le bouton « Supprimer mon compte » efface tout de suite ton compte et ta progression, chez Supabase et sur cet appareil.',
+              'Les signalements déjà envoyés sont gardés pour corriger les questions, mais ne sont plus reliés à ton compte.',
               'Sans compte : efface les données de ce site dans ton navigateur, ou désinstalle l’application.',
             ]}
           />

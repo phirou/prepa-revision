@@ -15,6 +15,12 @@ type Props = {
  * A panel that comes up from the bottom, within thumb reach. Tapping outside closes it.
  * Its content is mounted only while it is open, so each opening starts fresh.
  */
+/** The dimmed area above the sheet only closes it: hidden from assistive tech on every platform. */
+const OUTSIDE_HIDDEN = Platform.select({
+  web: { 'aria-hidden': true },
+  default: { importantForAccessibility: 'no' },
+} as const);
+
 export function Sheet({ visible, title, onClose, children }: Props) {
   const styles = useStyles();
   const reduced = useReducedMotion();
@@ -34,7 +40,7 @@ export function Sheet({ visible, title, onClose, children }: Props) {
           style={styles.outside}
           onPress={onClose}
           accessible={false}
-          importantForAccessibility="no"
+          {...OUTSIDE_HIDDEN}
         />
         {visible ? (
           <View style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}>

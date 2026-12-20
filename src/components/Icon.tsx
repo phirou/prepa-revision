@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 /** The few pictograms of the app, drawn on a 24 × 24 grid. Filled shapes, one color. */
@@ -19,18 +20,22 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
+// react-native-svg hands its props to the <svg> element as they are on web, so the web gets
+// the DOM attribute and native keeps its own props (React warns about unknown DOM props).
+const HIDDEN = Platform.select({
+  web: { 'aria-hidden': true },
+  default: {
+    accessibilityElementsHidden: true,
+    importantForAccessibility: 'no-hide-descendants',
+  },
+} as const);
+
 type Props = { name: IconName; color: string; size?: number };
 
 /** Decorative: the text next to an icon always says the same thing, so it is hidden from screen readers. */
 export function Icon({ name, color, size = 24 }: Props) {
   return (
-    <Svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
+    <Svg width={size} height={size} viewBox="0 0 24 24" {...HIDDEN}>
       <Path d={PATHS[name]} fill={color} />
     </Svg>
   );

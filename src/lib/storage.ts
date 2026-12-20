@@ -23,3 +23,14 @@ export async function setJSON(key: string, value: unknown): Promise<boolean> {
     return false;
   }
 }
+
+/** Deletes a key. Returns false (and warns) if the device refused. */
+export async function removeKey(key: string): Promise<boolean> {
+  try {
+    await AsyncStorage.removeItem(key);
+    return true;
+  } catch (error) {
+    console.warn(`storage: could not remove "${key}"`, error);
+    return false;
+  }
+}

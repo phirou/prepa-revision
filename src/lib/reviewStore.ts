@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { grade, reviewOf, type ReviewState, type ReviewStates } from './scheduler';
 import type { QuestionResult } from './session';
-import { getJSON, setJSON } from './storage';
+import { getJSON, removeKey, setJSON } from './storage';
 
 export const REVIEWS_KEY = 'reviews.v1';
 
@@ -70,6 +70,14 @@ export async function recordReview(
   };
   publish({ states, loaded: true });
   return setJSON(REVIEWS_KEY, states);
+}
+
+/** Erases all progress, in memory and on the device (sign-out or account deletion). */
+export async function clearReviews(): Promise<boolean> {
+  // Let a load in flight finish first, or it would bring the erased states back.
+  await loadReviews();
+  publish({ states: {}, loaded: true });
+  return removeKey(REVIEWS_KEY);
 }
 
 /** Forgets the in-memory copy, as an app restart does. Saved data is untouched. For tests. */

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import HomeScreen from '../app/index';
+import HomeScreen from '../app/(tabs)/index';
 import { APP_NAME } from '../src/lib/appConfig';
 import { resetReviewStore, REVIEWS_KEY } from '../src/lib/reviewStore';
 

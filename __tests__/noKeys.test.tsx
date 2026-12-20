@@ -3,8 +3,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import CompteScreen from '../app/compte';
-import HomeScreen from '../app/index';
+import CompteScreen from '../app/(tabs)/compte';
+import HomeScreen from '../app/(tabs)/index';
 import { RevisionSession } from '../src/components/RevisionSession';
 import { getAuth, initAuth, resetAuthStore } from '../src/lib/auth';
 import { flushReports, getQueuedReports, initReports, resetReports } from '../src/lib/reports';

@@ -1,13 +1,14 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { Question } from '../lib/types';
-import { colors, radius, spacing } from '../theme';
+import { createStyles, radius, spacing, text } from '../theme';
 
 type Props = {
   question: Question;
 };
 
 export function QuestionCard({ question }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.card}>
       <Text style={styles.kind}>{question.type === 'qcm' ? 'QCM' : 'Question de cours'}</Text>
@@ -18,23 +19,18 @@ export function QuestionCard({ question }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
+const useStyles = createStyles(({ colors }) => ({
+  // No box around the statement: it is the page itself. The answers are the objects.
+  card: { gap: spacing.md, paddingTop: spacing.sm },
   kind: {
-    color: colors.muted,
-    fontSize: 14,
-    fontWeight: '600',
-    textTransform: 'uppercase',
+    ...text.captionStrong,
+    alignSelf: 'flex-start',
+    overflow: 'hidden',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm + 4,
+    borderRadius: radius.pill,
+    color: colors.accent,
+    backgroundColor: colors.accentSoft,
   },
-  enonce: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: '600',
-    lineHeight: 30,
-  },
-});
+  enonce: { ...text.question, color: colors.text },
+}));

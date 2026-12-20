@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   MIN_PASSWORD_LENGTH,
@@ -11,7 +11,7 @@ import {
   validateEmail,
   validateSignUp,
 } from '../lib/auth';
-import { spacing } from '../theme';
+import { createStyles, spacing } from '../theme';
 import { Checkbox } from './Checkbox';
 import { Notice } from './Notice';
 import { PrimaryButton } from './PrimaryButton';
@@ -23,6 +23,7 @@ type Message = { kind: 'error' | 'info'; text: string };
 
 /** Signed out: create an account, sign in, or ask for a password-reset link. */
 export function AccountForms({ initialMode = 'inscription' }: { initialMode?: Mode }) {
+  const styles = useStyles();
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -168,6 +169,6 @@ export function AccountForms({ initialMode = 'inscription' }: { initialMode?: Mo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(() => ({
   form: { gap: spacing.md },
-});
+}));

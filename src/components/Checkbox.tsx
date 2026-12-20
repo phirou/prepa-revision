@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { colors, spacing, tapTarget } from '../theme';
+import { createStyles, radius, spacing, tapTarget, text } from '../theme';
 
 type Props = {
   checked: boolean;
@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function Checkbox({ checked, onChange, label, children }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.wrapper}>
       <Pressable
@@ -31,20 +32,20 @@ export function Checkbox({ checked, onChange, label, children }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   wrapper: { gap: spacing.xs },
   row: { minHeight: tapTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   box: {
     width: 28,
     height: 28,
-    borderRadius: 6,
+    borderRadius: radius.sm,
     borderWidth: 2,
-    borderColor: colors.muted,
+    borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxChecked: { borderColor: colors.primary, backgroundColor: colors.primary },
-  tick: { color: colors.onPrimary, fontSize: 18, fontWeight: '700', lineHeight: 22 },
-  label: { flex: 1, color: colors.text, fontSize: 16, lineHeight: 22 },
-});
+  boxChecked: { borderColor: colors.accent, backgroundColor: colors.accent },
+  tick: { ...text.bodyStrong, fontSize: 18, lineHeight: 22, color: colors.onAccent },
+  label: { ...text.body, flex: 1, fontSize: 16, lineHeight: 23, color: colors.text },
+}));

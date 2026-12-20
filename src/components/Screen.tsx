@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, Text, View } from 'react-native';
 
-import { colors, spacing } from '../theme';
+import { useInsets } from '../lib/useInsets';
+import { createStyles, maxContentWidth, spacing, text } from '../theme';
 import { TextLink } from './TextLink';
 
 /** Back if there is somewhere to go back to, home otherwise (page opened from a link). */
@@ -12,35 +12,47 @@ export function goBackOrHome() {
   else router.replace('/');
 }
 
-type Props = { title: string; children: ReactNode };
+type Props = {
+  title: string;
+  children: ReactNode;
+  /** A screen reached from another one gets a back link; a tab does not. */
+  back?: boolean;
+};
 
-/** A secondary screen (account, privacy): a back link, a title, scrollable content. */
-export function Screen({ title, children }: Props) {
+/** A screen made of a title and scrollable content (account, privacy, progression…). */
+export function Screen({ title, children, back = true }: Props) {
+  const styles = useStyles();
+  const insets = useInsets();
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.back}>
-          <TextLink label="‹ Retour" onPress={goBackOrHome} />
-        </View>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {back ? (
+          <View style={styles.back}>
+            <TextLink label="‹ Retour" onPress={goBackOrHome} />
+          </View>
+        ) : null}
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
         {children}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   container: { flex: 1, backgroundColor: colors.background },
   content: {
     gap: spacing.md,
     padding: spacing.md,
-    paddingBottom: spacing.xl,
+    paddingTop: spacing.lg,
     width: '100%',
-    maxWidth: 520,
+    maxWidth: maxContentWidth,
     alignSelf: 'center',
   },
-  back: { alignSelf: 'flex-start' },
-  title: { fontSize: 28, fontWeight: '700', color: colors.text },
-});
+  back: { alignSelf: 'flex-start', marginTop: -spacing.md },
+  title: { ...text.title, color: colors.text },
+}));

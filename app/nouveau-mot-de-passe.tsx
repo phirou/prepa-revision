@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { Notice } from '../src/components/Notice';
 import { PrimaryButton } from '../src/components/PrimaryButton';
@@ -14,13 +14,14 @@ import {
   useLinkState,
   validatePassword,
 } from '../src/lib/auth';
-import { colors } from '../src/theme';
+import { createStyles, text } from '../src/theme';
 
 /**
  * Where the "forgot password" email link lands. Opening the link signs the user in (the
  * Supabase client reads the code in the URL), then this form sets the new password.
  */
 export default function NewPasswordScreen() {
+  const styles = useStyles();
   const auth = useAuth();
   const link = useLinkState();
   const linkError = useLinkError();
@@ -101,6 +102,6 @@ export default function NewPasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  body: { color: colors.muted, fontSize: 16, lineHeight: 23 },
-});
+const useStyles = createStyles(({ colors }) => ({
+  body: { ...text.body, fontSize: 16, lineHeight: 23, color: colors.muted },
+}));

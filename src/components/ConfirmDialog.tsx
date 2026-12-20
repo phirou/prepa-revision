@@ -1,6 +1,7 @@
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '../theme';
+import { useReducedMotion } from '../lib/motion';
+import { createStyles, maxContentWidth, radius, spacing, text } from '../theme';
 import { PrimaryButton } from './PrimaryButton';
 
 type Props = {
@@ -21,8 +22,15 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
+  const styles = useStyles();
+  const reduced = useReducedMotion();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduced ? 'none' : 'fade'}
+      onRequestClose={onCancel}
+    >
       <View style={styles.backdrop}>
         <View style={styles.card} accessibilityRole="alert">
           <Text style={styles.title}>{title}</Text>
@@ -35,19 +43,24 @@ export function ConfirmDialog({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
+  // At the bottom: the two buttons are under the thumb.
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
     padding: spacing.md,
-    backgroundColor: 'rgba(20, 20, 43, 0.5)',
+    backgroundColor: colors.overlay,
   },
   card: {
     gap: spacing.md,
+    width: '100%',
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
     padding: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
+    boxShadow: shadows.floating,
   },
-  title: { color: colors.text, fontSize: 20, fontWeight: '700' },
-  message: { color: colors.text, fontSize: 16, lineHeight: 23 },
-});
+  title: { ...text.heading, color: colors.text },
+  message: { ...text.body, fontSize: 16, lineHeight: 23, color: colors.text },
+}));

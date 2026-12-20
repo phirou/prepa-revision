@@ -3,6 +3,7 @@
 // copies the changes to Supabase in the background (PRODUCT.md §4).
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { recordActivity, resetActivityStore } from './activityStore';
 import { grade, reviewOf } from './scheduler';
 import type { QuestionResult } from './session';
 import { getJSON, removeKey, setJSON } from './storage';
@@ -46,7 +47,10 @@ export function loadReviews(): Promise<void> {
   return loading;
 }
 
-/** Grades an answer through the scheduler, then saves. Resolves to false if the save failed. */
+/**
+ * Grades an answer through the scheduler, saves it, and counts it in the activity log.
+ * Resolves to false if a save failed.
+ */
 export async function recordReview(
   questionId: string,
   result: QuestionResult,
@@ -63,8 +67,10 @@ export async function recordReview(
   };
   publish({ states, loaded: true });
   const saved = await setJSON(REVIEWS_KEY, states);
+  // The same answer, counted in the day's activity (XP, streak: see progress.ts).
+  const counted = await recordActivity(result, now);
   answerListeners.forEach((listener) => listener(questionId));
-  return saved;
+  return saved && counted;
 }
 
 /** Calls `listener` after each answer is saved on the device. Returns the unsubscribe function. */
@@ -100,6 +106,8 @@ export async function clearReviews(): Promise<boolean> {
 export function resetReviewStore() {
   snapshot = EMPTY;
   loading = null;
+  // An app restart forgets the activity log in memory too.
+  resetActivityStore();
 }
 
 function subscribe(listener: () => void) {

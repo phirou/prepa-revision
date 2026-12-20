@@ -3,12 +3,20 @@
 // background, and brings back what other devices did. The revision loop never waits for it.
 //
 // One sync = pull the account's rows, merge (syncCore.ts: latest answer wins, per question),
-// save the result on the device, upload what the device has that is newer.
+// save the result on the device, upload what the device has that is newer. Then the same for
+// the activity log (XP, streak), merged day by day.
 // A sync that fails changes nothing: the questions stay "pending" and the next trigger
 // (an answer, app start, sign-in, back to foreground, back online) tries again.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 
+import {
+  clearActivity,
+  getActivity,
+  loadActivity,
+  onActivityRecorded,
+  updateActivity,
+} from './activityStore';
 import { getAuth, isNetworkError, subscribeAuth } from './auth';
 import {
   clearReviews,
@@ -19,11 +27,22 @@ import {
 } from './reviewStore';
 import { getJSON, removeKey, setJSON } from './storage';
 import { getSupabase } from './supabase';
-import { chunk, mergeReviews, toRemote, type RemoteReview } from './syncCore';
+import {
+  activityToRemote,
+  chunk,
+  mergeActivity,
+  mergeDay,
+  mergeReviews,
+  toRemote,
+  type RemoteActivityDay,
+  type RemoteReview,
+} from './syncCore';
 import { subscribeWake } from './wake';
 
 /** Ids of the questions changed on this device and not yet confirmed by the server. */
 export const PENDING_KEY = 'sync.pending.v1';
+/** Days of the activity log changed on this device and not yet confirmed by the server. */
+export const PENDING_DAYS_KEY = 'sync.pendingDays.v1';
 /** Id of the account the progress on this device belongs to. Absent: nobody's (anonymous). */
 export const OWNER_KEY = 'sync.owner.v1';
 
@@ -35,15 +54,18 @@ export const PUSH_DELAY_MS = 2000;
 export type SyncStatus = {
   /** How many answers wait to be uploaded. */
   pending: number;
+  /** How many days of the activity log wait to be uploaded. */
+  pendingDays: number;
   syncing: boolean;
   /** The last attempt failed (offline, most of the time). */
   failed: boolean;
 };
 
-const IDLE: SyncStatus = { pending: 0, syncing: false, failed: false };
+const IDLE: SyncStatus = { pending: 0, pendingDays: 0, syncing: false, failed: false };
 
 let status = IDLE;
 let pending = new Set<string>();
+let pendingDays = new Set<string>();
 let owner: string | null = null;
 let loadingState: Promise<void> | null = null;
 let running: Promise<boolean> | null = null;
@@ -53,9 +75,10 @@ let stopListening: (() => void) | null = null;
 const listeners = new Set<() => void>();
 
 function setStatus(change: Partial<SyncStatus>) {
-  const next = { ...status, ...change, pending: pending.size };
+  const next = { ...status, ...change, pending: pending.size, pendingDays: pendingDays.size };
   if (
     next.pending === status.pending &&
+    next.pendingDays === status.pendingDays &&
     next.syncing === status.syncing &&
     next.failed === status.failed
   )
@@ -65,21 +88,29 @@ function setStatus(change: Partial<SyncStatus>) {
 }
 
 function loadSyncState(): Promise<void> {
-  loadingState ??= Promise.all([getJSON<unknown>(PENDING_KEY), getJSON<unknown>(OWNER_KEY)]).then(
-    ([savedPending, savedOwner]) => {
-      if (Array.isArray(savedPending)) {
-        pending = new Set(savedPending.filter((id): id is string => typeof id === 'string'));
-      }
-      owner = typeof savedOwner === 'string' ? savedOwner : null;
-      setStatus({});
-    },
-  );
+  const strings = (saved: unknown) =>
+    new Set(Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []);
+  loadingState ??= Promise.all([
+    getJSON<unknown>(PENDING_KEY),
+    getJSON<unknown>(PENDING_DAYS_KEY),
+    getJSON<unknown>(OWNER_KEY),
+  ]).then(([savedPending, savedDays, savedOwner]) => {
+    pending = strings(savedPending);
+    pendingDays = strings(savedDays);
+    owner = typeof savedOwner === 'string' ? savedOwner : null;
+    setStatus({});
+  });
   return loadingState;
 }
 
 async function savePending(): Promise<void> {
   setStatus({});
   await setJSON(PENDING_KEY, [...pending]);
+}
+
+async function savePendingDays(): Promise<void> {
+  setStatus({});
+  await setJSON(PENDING_DAYS_KEY, [...pendingDays]);
 }
 
 // ------------------------------------------------------------------------------------------
@@ -112,6 +143,32 @@ async function pushBatch(
   if (error) throw error;
 }
 
+async function pullAllDays(supabase: SupabaseClient): Promise<RemoteActivityDay[]> {
+  const rows: RemoteActivityDay[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('activity_days')
+      .select('day, answers, correct, updated_at')
+      .order('day')
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...((data ?? []) as RemoteActivityDay[]));
+    if (!data || data.length < PAGE_SIZE) return rows;
+  }
+}
+
+async function pushDays(
+  supabase: SupabaseClient,
+  userId: string,
+  rows: RemoteActivityDay[],
+): Promise<void> {
+  const { error } = await supabase.from('activity_days').upsert(
+    rows.map((row) => ({ ...row, user_id: userId })),
+    { onConflict: 'user_id,day' },
+  );
+  if (error) throw error;
+}
+
 // ------------------------------------------------------------------------------------------
 // One sync
 // ------------------------------------------------------------------------------------------
@@ -126,13 +183,60 @@ async function adoptLocalProgress(userId: string): Promise<void> {
   if (owner === userId) return;
   if (owner !== null) {
     await clearReviews();
+    await clearActivity();
     pending.clear();
+    pendingDays.clear();
   } else {
     Object.keys(getReviews().states).forEach((id) => pending.add(id));
+    Object.keys(getActivity().log).forEach((day) => pendingDays.add(day));
   }
   owner = userId;
   await setJSON(OWNER_KEY, userId);
   await savePending();
+  await savePendingDays();
+}
+
+/**
+ * The activity log's turn: pull the account's days, merge day by day (larger counts win),
+ * save what the device was missing, upload what the server was missing.
+ * Resolves to false if the user changed while waiting for the network.
+ */
+async function syncActivity(supabase: SupabaseClient, userId: string): Promise<boolean> {
+  const before = getActivity().log;
+  const rows = await pullAllDays(supabase);
+  if (getAuth().userId !== userId) return false;
+
+  const { merged, toPush, pulled } = mergeActivity(before, rows);
+  if (pulled.length > 0) {
+    await updateActivity((current) => {
+      const next = { ...current };
+      for (const day of pulled) {
+        // Merged again with the log as it is now: an answer counted meanwhile is kept.
+        next[day] = Object.hasOwn(current, day) ? mergeDay(current[day], merged[day]) : merged[day];
+      }
+      return next;
+    });
+  }
+
+  for (const batch of chunk(toPush, BATCH_SIZE)) {
+    await pushDays(
+      supabase,
+      userId,
+      batch.map((day) => activityToRemote(merged[day])),
+    );
+  }
+
+  // Device and server now agree on every day, except those that moved meanwhile.
+  const live = getActivity().log;
+  pendingDays = new Set(
+    [...pendingDays].filter(
+      (day) =>
+        live[day] &&
+        (live[day].answers !== merged[day]?.answers || live[day].correct !== merged[day]?.correct),
+    ),
+  );
+  await savePendingDays();
+  return true;
 }
 
 async function runSync(): Promise<boolean> {
@@ -142,7 +246,7 @@ async function runSync(): Promise<boolean> {
 
   setStatus({ syncing: true });
   try {
-    await Promise.all([loadReviews(), loadSyncState()]);
+    await Promise.all([loadReviews(), loadActivity(), loadSyncState()]);
     await adoptLocalProgress(userId);
 
     const before = getReviews().states;
@@ -175,8 +279,10 @@ async function runSync(): Promise<boolean> {
     pending = new Set(
       [...pending].filter((id) => live[id] && live[id].updatedAt !== merged[id]?.updatedAt),
     );
-    setStatus({ failed: false });
     await savePending();
+
+    if (!(await syncActivity(supabase, userId))) return false;
+    setStatus({ failed: false });
     return true;
   } catch (error) {
     if (!isNetworkError(error)) console.warn('sync: failed, will retry later', error);
@@ -206,12 +312,17 @@ export function syncNow(): Promise<boolean> {
   return running;
 }
 
+/** What a sign-out would lose: the answers not uploaded, or else the days of activity. */
+function unsynced(): number {
+  return pending.size > 0 ? pending.size : pendingDays.size;
+}
+
 /** Uploads what is pending, for sign-out. Resolves to how many answers are still not uploaded. */
 export async function flushPending(): Promise<number> {
   await syncNow();
   // An answer given during that sync is uploaded by the one that follows it.
-  if (pending.size > 0 && !status.failed) await syncNow();
-  return pending.size;
+  if (unsynced() > 0 && !status.failed) await syncNow();
+  return unsynced();
 }
 
 function schedulePush() {
@@ -231,6 +342,14 @@ async function notePending(questionId: string): Promise<void> {
   schedulePush();
 }
 
+async function notePendingDay(day: string): Promise<void> {
+  await loadSyncState();
+  if (!getAuth().userId) return;
+  pendingDays.add(day);
+  await savePendingDays();
+  schedulePush();
+}
+
 /**
  * Starts the background sync. Call once when the app starts (safe to repeat).
  * Does nothing visible without an account: every trigger checks for a signed-in user.
@@ -246,6 +365,7 @@ export function initSync() {
 
   const stops = [
     onReviewRecorded((questionId) => void notePending(questionId)),
+    onActivityRecorded((day) => void notePendingDay(day)),
     // App start with a saved session, sign-in, and sign-up confirmed all land here.
     subscribeAuth(() => {
       const userId = getAuth().userId;
@@ -264,9 +384,10 @@ export async function clearSyncState(): Promise<void> {
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
   pending = new Set();
+  pendingDays = new Set();
   owner = null;
   setStatus({ failed: false });
-  await Promise.all([removeKey(PENDING_KEY), removeKey(OWNER_KEY)]);
+  await Promise.all([removeKey(PENDING_KEY), removeKey(PENDING_DAYS_KEY), removeKey(OWNER_KEY)]);
 }
 
 export function getSyncStatus(): SyncStatus {
@@ -306,6 +427,7 @@ export function resetSyncStore() {
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
   pending = new Set();
+  pendingDays = new Set();
   owner = null;
   loadingState = null;
   running = null;

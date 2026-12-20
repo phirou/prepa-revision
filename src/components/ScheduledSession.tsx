@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { recordReview, useReviews } from '../lib/reviewStore';
 import { buildSession, type ReviewStates } from '../lib/scheduler';
 import type { Question } from '../lib/types';
-import { colors, spacing } from '../theme';
+import { createStyles, maxContentWidth, spacing, text } from '../theme';
 import { PrimaryButton } from './PrimaryButton';
 import { RevisionSession } from './RevisionSession';
 
@@ -36,6 +36,7 @@ function LoadedSession({
   onCreateAccount,
   states,
 }: Props & { states: ReviewStates }) {
+  const styles = useStyles();
   // Built once per visit: answering must not reshuffle the session in progress.
   const [questions] = useState(() => buildSession(bank, states, new Date(), size));
 
@@ -68,10 +69,10 @@ function LoadedSession({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
+const useStyles = createStyles(({ colors }) => ({
+  container: { flex: 1, width: '100%', maxWidth: maxContentWidth, alignSelf: 'center' },
   content: { flex: 1, justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
-  title: { fontSize: 28, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  body: { fontSize: 17, lineHeight: 24, color: colors.muted, textAlign: 'center' },
+  title: { ...text.title, color: colors.text },
+  body: { ...text.body, color: colors.muted },
   actions: { padding: spacing.md },
-});
+}));

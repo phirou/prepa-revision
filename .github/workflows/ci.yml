@@ -34,7 +34,7 @@ jobs:
         run: npm run lint
 
       - name: Test
-        run: npm test -- --ci
+        run: npm test -- --ci --maxWorkers=2
 
   deploy:
     needs: test

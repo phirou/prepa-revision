@@ -1,4 +1,12 @@
-// Content types, following the data model in PRODUCT.md (§4: questions, choices).
+// Content types, following the data model in PRODUCT.md (§4: chapters, questions, choices).
+
+export type Chapter = {
+  id: string;
+  /** Shown to the user. */
+  nom: string;
+  /** Position in the programme. */
+  ordre: number;
+};
 
 export type QuestionType = 'qcm' | 'cours';
 

@@ -49,3 +49,4 @@ coverage/
 # library: generated from content/ by `npm run content:build` (see CONTENT.md)
 src/data/library.generated.ts
 public/content/
+_brouillons/

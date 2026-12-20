@@ -12,7 +12,17 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "jest",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "content:check": "node scripts/content/cli.js check",
+    "content:build": "node scripts/content/cli.js build",
+    "content:new": "node scripts/content/cli.js new",
+    "postinstall": "node scripts/content/cli.js build",
+    "prestart": "npm run content:build",
+    "preandroid": "npm run content:build",
+    "preios": "npm run content:build",
+    "preweb": "npm run content:build",
+    "pretypecheck": "npm run content:build",
+    "preexport:web": "npm run content:build -- --production"
   },
   "dependencies": {
     "@expo-google-fonts/atkinson-hyperlegible": "^0.4.1",
@@ -45,13 +55,16 @@
     "eslint-config-prettier": "^10.2.0",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.17",
+    "katex": "^0.19.1",
+    "markdown-it": "^15.1.1",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3"
   },
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {
-      "^@react-native-async-storage/async-storage$": "@react-native-async-storage/async-storage/jest/async-storage-mock"
+      "^@react-native-async-storage/async-storage$": "@react-native-async-storage/async-storage/jest/async-storage-mock",
+      "^.+/data/library\\.generated$": "<rootDir>/testUtils/libraryFixture.ts"
     },
     "setupFiles": [
       "<rootDir>/jest.setup.js",

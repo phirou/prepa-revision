@@ -1,0 +1,12 @@
+{
+  "title": "Exemple : le point e^(iθ) sur le cercle unité",
+  "chapter": "dev-mpsi-maths-complexes",
+  "summary": "Animation d’exemple pour tester le format : fais tourner le point avec le curseur.",
+  "source": "Faite avec Claude par Léo",
+  "licence": "own",
+  "author": "Léo",
+  "verified": false,
+  "verified_by": "",
+  "verified_at": "",
+  "aspect": "1:1"
+}

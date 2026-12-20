@@ -7,6 +7,13 @@ module.exports = defineConfig([
   expoConfig,
   prettierConfig,
   {
-    ignores: ['dist/*', 'web-build/*', '.expo/*', 'coverage/*'],
+    ignores: [
+      'dist/*',
+      'web-build/*',
+      '.expo/*',
+      'coverage/*',
+      'public/content/**',
+      'src/data/library.generated.ts',
+    ],
   },
 ]);

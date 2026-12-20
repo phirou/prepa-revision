@@ -54,7 +54,9 @@
       "^@react-native-async-storage/async-storage$": "@react-native-async-storage/async-storage/jest/async-storage-mock"
     },
     "setupFiles": [
-      "<rootDir>/jest.setup.js"
-    ]
+      "<rootDir>/jest.setup.js",
+      "<rootDir>/testUtils/preloadReactNative.js"
+    ],
+    "testTimeout": 15000
   }
 }

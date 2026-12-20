@@ -1,11 +1,12 @@
-import { StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 
-import { colors, radius, spacing } from '../theme';
+import { createStyles, radius, spacing, text } from '../theme';
 
 type Props = { kind: 'error' | 'info'; children: string };
 
 /** A message under a form: an error to fix, or a confirmation. Read out by screen readers. */
 export function Notice({ kind, children }: Props) {
+  const styles = useStyles();
   return (
     <Text
       accessibilityRole={kind === 'error' ? 'alert' : undefined}
@@ -17,13 +18,15 @@ export function Notice({ kind, children }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   notice: {
+    ...text.body,
+    fontSize: 16,
+    lineHeight: 23,
     padding: spacing.md,
     borderRadius: radius.md,
-    fontSize: 16,
-    lineHeight: 22,
+    overflow: 'hidden',
   },
   error: { color: colors.danger, backgroundColor: colors.dangerSoft },
   info: { color: colors.success, backgroundColor: colors.successSoft },
-});
+}));

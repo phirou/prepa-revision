@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Platform, View } from 'react-native';
 
-import { colors, radius, spacing } from '../theme';
+import { useReducedMotion } from '../lib/motion';
+import { createStyles, radius, spacing, text } from '../theme';
 
 type Props = {
   message: string;
@@ -12,21 +13,43 @@ type Props = {
 
 /** A short confirmation that goes away by itself. Render it only while it should show. */
 export function Toast({ message, onHide, durationMs = 3000 }: Props) {
+  const styles = useStyles();
+  const reduced = useReducedMotion();
+  const [opacity] = useState(() => new Animated.Value(reduced ? 1 : 0));
+
   useEffect(() => {
     const timer = setTimeout(onHide, durationMs);
     return () => clearTimeout(timer);
   }, [onHide, durationMs]);
 
+  useEffect(() => {
+    if (reduced) {
+      opacity.setValue(1);
+      return;
+    }
+    const fade = Animated.timing(opacity, {
+      toValue: 1,
+      duration: 180,
+      useNativeDriver: Platform.OS !== 'web',
+    });
+    fade.start();
+    return () => fade.stop();
+  }, [opacity, reduced]);
+
   return (
     <View style={styles.wrapper} pointerEvents="none">
-      <Text style={styles.toast} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Animated.Text
+        style={[styles.toast, { opacity }]}
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+      >
         {message}
-      </Text>
+      </Animated.Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors, shadows }) => ({
   wrapper: {
     position: 'absolute',
     left: 0,
@@ -36,13 +59,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   toast: {
-    overflow: 'hidden',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.text,
-    color: colors.surface,
+    ...text.bodyStrong,
     fontSize: 16,
-    fontWeight: '600',
+    overflow: 'hidden',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.toast,
+    color: colors.onToast,
+    boxShadow: shadows.floating,
   },
-});
+}));

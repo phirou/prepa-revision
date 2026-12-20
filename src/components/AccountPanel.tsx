@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { deleteAccountAndClear, flushBeforeSignOut, signOutAndClear } from '../lib/account';
 import { syncLabel, unsyncedWarning, useSyncStatus } from '../lib/sync';
-import { colors, radius, spacing } from '../theme';
+import { createStyles, spacing, text } from '../theme';
+import { Card } from './Card';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Notice } from './Notice';
 import { PrimaryButton } from './PrimaryButton';
@@ -12,6 +13,7 @@ type Props = { email: string | null };
 
 /** Signed in: who is connected, the sync status, sign out, delete the account. */
 export function AccountPanel({ email }: Props) {
+  const styles = useStyles();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -49,14 +51,14 @@ export function AccountPanel({ email }: Props) {
 
   return (
     <View style={styles.panel}>
-      <View style={styles.card}>
+      <Card>
         <Text style={styles.heading}>Connecté avec</Text>
         <Text style={styles.value}>{email ?? 'ton compte'}</Text>
-        <Text style={styles.heading}>Progression</Text>
+        <Text style={[styles.heading, styles.second]}>Progression</Text>
         <Text style={styles.value} accessibilityLiveRegion="polite">
           {syncLabel(sync)}
         </Text>
-      </View>
+      </Card>
 
       {error ? <Notice kind="error">{error}</Notice> : null}
 
@@ -93,15 +95,10 @@ export function AccountPanel({ email }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   panel: { gap: spacing.md },
-  card: {
-    gap: spacing.xs,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  heading: { color: colors.muted, fontSize: 14, fontWeight: '600', textTransform: 'uppercase' },
-  value: { color: colors.text, fontSize: 17, lineHeight: 24 },
-  hint: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-});
+  heading: { ...text.captionStrong, color: colors.muted },
+  second: { marginTop: spacing.sm },
+  value: { ...text.body, color: colors.text },
+  hint: { ...text.caption, color: colors.muted },
+}));

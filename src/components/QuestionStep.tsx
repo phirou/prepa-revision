@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 
+import { useReducedMotion } from '../lib/motion';
 import type { QuestionResult } from '../lib/session';
 import type { Question } from '../lib/types';
-import { colors, spacing } from '../theme';
+import { createStyles, maxContentWidth, spacing, text } from '../theme';
 import { ChoiceButton, type ChoiceState } from './ChoiceButton';
 import { Feedback } from './Feedback';
 import { PrimaryButton } from './PrimaryButton';
@@ -24,6 +25,8 @@ type Props = {
  * Render it with `key={question.id}` so its local state resets for each question.
  */
 export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
+  const styles = useStyles();
+  const reduced = useReducedMotion();
   const [selected, setSelected] = useState<number | null>(null);
   const [revealed, setRevealed] = useState(false);
   const [graded, setGraded] = useState(false);
@@ -64,7 +67,7 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
         ref={scrollRef}
         contentContainerStyle={styles.content}
         onContentSizeChange={() => {
-          if (answered || revealed) scrollRef.current?.scrollToEnd({ animated: true });
+          if (answered || revealed) scrollRef.current?.scrollToEnd({ animated: !reduced });
         }}
       >
         <QuestionCard question={question} />
@@ -114,43 +117,57 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
         }}
       />
 
-      <View style={styles.actions}>
-        {answered ? (
-          <PrimaryButton label={isLast ? 'Terminer' : 'Suivante'} onPress={onNext} />
-        ) : null}
-        {!isQcm && !revealed ? (
-          <PrimaryButton label="Voir la réponse" onPress={() => setRevealed(true)} />
-        ) : null}
-        {!isQcm && revealed && !graded ? (
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <PrimaryButton label="Je savais" onPress={() => grade('juste')} />
+      {/* A QCM not answered yet has no action down here: its answers are the actions. */}
+      <View style={[styles.actions, isQcm && !answered && styles.actionsEmpty]}>
+        <View style={styles.actionsInner}>
+          {answered ? (
+            <PrimaryButton label={isLast ? 'Terminer' : 'Suivante'} onPress={onNext} />
+          ) : null}
+          {!isQcm && !revealed ? (
+            <PrimaryButton label="Voir la réponse" onPress={() => setRevealed(true)} />
+          ) : null}
+          {!isQcm && revealed && !graded ? (
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <PrimaryButton label="Je savais" onPress={() => grade('juste')} />
+              </View>
+              <View style={styles.flex}>
+                <PrimaryButton
+                  label="Je ne savais pas"
+                  variant="secondary"
+                  onPress={() => grade('a_revoir')}
+                />
+              </View>
             </View>
-            <View style={styles.flex}>
-              <PrimaryButton
-                label="Je ne savais pas"
-                variant="secondary"
-                onPress={() => grade('a_revoir')}
-              />
-            </View>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   container: { flex: 1 },
-  content: { gap: spacing.lg, padding: spacing.md, paddingBottom: spacing.lg },
-  hint: { color: colors.muted, fontSize: 16, textAlign: 'center' },
-  choices: { gap: spacing.sm },
+  content: {
+    flexGrow: 1,
+    gap: spacing.lg,
+    padding: spacing.md,
+    paddingBottom: spacing.lg,
+    width: '100%',
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
+  },
+  hint: { ...text.body, fontSize: 16, color: colors.muted },
+  // Pushed to the bottom of the page while there is room: the answers sit under the thumb.
+  choices: { gap: spacing.sm + 2, marginTop: 'auto' },
   actions: {
     padding: spacing.md,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     backgroundColor: colors.background,
   },
+  actionsEmpty: { padding: 0, borderTopWidth: 0 },
+  actionsInner: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center' },
   row: { flexDirection: 'row', gap: spacing.sm },
   flex: { flex: 1 },
-});
+}));

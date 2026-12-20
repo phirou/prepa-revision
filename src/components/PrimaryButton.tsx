@@ -1,18 +1,30 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
-import { colors, radius, spacing, tapTarget } from '../theme';
+import { createStyles, ledge, radius, spacing, tapTarget, text } from '../theme';
 
 type Props = {
   label: string;
   onPress?: () => void;
   /** "danger" is for destructive actions (delete account). */
   variant?: 'primary' | 'secondary' | 'danger';
+  /** "hero": the one big action of a screen (Réviser on the home). */
+  size?: 'regular' | 'hero';
   disabled?: boolean;
 };
 
-export function PrimaryButton({ label, onPress, variant = 'primary', disabled = false }: Props) {
-  const secondary = variant !== 'primary';
-  const danger = variant === 'danger';
+/**
+ * The button of the app. It stands on a darker edge and sinks when pressed: the one playful
+ * shape of the interface. The change is instant, so there is nothing to disable for
+ * "reduce motion".
+ */
+export function PrimaryButton({
+  label,
+  onPress,
+  variant = 'primary',
+  size = 'regular',
+  disabled = false,
+}: Props) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,55 +34,53 @@ export function PrimaryButton({ label, onPress, variant = 'primary', disabled = 
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        secondary && styles.secondary,
-        danger && styles.danger,
+        styles[variant],
+        size === 'hero' && styles.hero,
         disabled && styles.disabled,
         pressed && styles.pressed,
       ]}
     >
-      <Text
-        style={[styles.label, secondary && styles.secondaryLabel, danger && styles.dangerLabel]}
-      >
+      <Text style={[styles.label, styles[`${variant}Label`], size === 'hero' && styles.heroLabel]}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   button: {
     minHeight: tapTarget,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: colors.primary,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 2,
-    borderColor: colors.primary,
+    borderBottomWidth: 2 + ledge,
+  },
+  primary: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+    borderBottomColor: colors.accentLedge,
   },
   secondary: {
     backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
   },
   danger: {
+    backgroundColor: colors.surface,
     borderColor: colors.danger,
   },
-  disabled: {
-    opacity: 0.4,
+  hero: {
+    minHeight: 72,
+    borderRadius: radius.lg,
   },
-  pressed: {
-    opacity: 0.8,
-  },
-  label: {
-    color: colors.onPrimary,
-    fontSize: 18,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  secondaryLabel: {
-    color: colors.primary,
-  },
-  dangerLabel: {
-    color: colors.danger,
-  },
-});
+  disabled: { opacity: 0.45 },
+  // The button sinks onto its edge. The margin keeps the things around it from moving.
+  pressed: { borderBottomWidth: 2, marginTop: ledge },
+  label: { ...text.label, textAlign: 'center' },
+  primaryLabel: { color: colors.onAccent },
+  secondaryLabel: { color: colors.accent },
+  dangerLabel: { color: colors.danger },
+  heroLabel: { fontSize: 24, lineHeight: 30 },
+}));

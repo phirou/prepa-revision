@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '../theme';
+import { createStyles, radius, spacing, text } from '../theme';
 
 type Props = {
   /** Omitted for a question de cours before the user has self-graded. */
@@ -11,6 +11,7 @@ type Props = {
 };
 
 export function Feedback({ verdict, answer, explication }: Props) {
+  const styles = useStyles();
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -35,26 +36,21 @@ export function Feedback({ verdict, answer, explication }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   box: {
     gap: spacing.md,
     padding: spacing.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 2,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   juste: { borderColor: colors.success, backgroundColor: colors.successSoft },
   faux: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
-  verdict: { fontSize: 22, fontWeight: '700' },
+  verdict: { ...text.heading, fontSize: 24, lineHeight: 30 },
   justeText: { color: colors.success },
   fauxText: { color: colors.danger },
   section: { gap: spacing.xs },
-  heading: {
-    color: colors.muted,
-    fontSize: 14,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
-  body: { color: colors.text, fontSize: 17, lineHeight: 24 },
-});
+  heading: { ...text.captionStrong, color: colors.muted },
+  body: { ...text.body, color: colors.text },
+}));

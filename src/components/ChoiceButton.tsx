@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
-import { colors, radius, spacing, tapTarget } from '../theme';
+import { createStyles, radius, spacing, tapTarget, text } from '../theme';
 
 /**
  * idle: not answered yet.
@@ -16,9 +16,11 @@ type Props = {
   onPress?: () => void;
 };
 
+// The mark says right or wrong without relying on color alone.
 const MARKS: Record<ChoiceState, string> = { idle: '', correct: '✓ ', wrong: '✗ ', locked: '' };
 
 export function ChoiceButton({ label, state, onPress }: Props) {
+  const styles = useStyles();
   const disabled = state !== 'idle';
   return (
     <Pressable
@@ -29,7 +31,7 @@ export function ChoiceButton({ label, state, onPress }: Props) {
       onPress={onPress}
       style={({ pressed }) => [styles.button, styles[state], pressed && styles.pressed]}
     >
-      <Text style={[styles.label, state === 'locked' && styles.lockedLabel]}>
+      <Text style={[styles.label, styles[`${state}Label`]]}>
         {MARKS[state]}
         {label}
       </Text>
@@ -37,26 +39,24 @@ export function ChoiceButton({ label, state, onPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   button: {
     minHeight: tapTarget,
     justifyContent: 'center',
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm + 4,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 2,
     backgroundColor: colors.surface,
   },
-  idle: { borderColor: colors.border },
+  idle: { borderColor: colors.borderStrong },
   correct: { borderColor: colors.success, backgroundColor: colors.successSoft },
   wrong: { borderColor: colors.danger, backgroundColor: colors.dangerSoft },
-  locked: { borderColor: colors.border, opacity: 0.6 },
-  pressed: { opacity: 0.7 },
-  label: {
-    color: colors.text,
-    fontSize: 18,
-  },
-  lockedLabel: {
-    color: colors.muted,
-  },
-});
+  locked: { borderColor: colors.border },
+  pressed: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
+  label: { ...text.body, fontSize: 18, lineHeight: 26, color: colors.text },
+  idleLabel: {},
+  correctLabel: { ...text.bodyStrong, fontSize: 18, lineHeight: 26 },
+  wrongLabel: {},
+  lockedLabel: { color: colors.muted },
+}));

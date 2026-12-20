@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { summarize, type QuestionResult } from '../lib/session';
 import type { Question } from '../lib/types';
-import { colors, spacing } from '../theme';
+import { createStyles, maxContentWidth, radius, spacing, text } from '../theme';
 import { QuestionStep } from './QuestionStep';
 import { SessionSummary } from './SessionSummary';
 
@@ -18,6 +18,7 @@ type Props = {
 
 /** A session = the given questions in order, results kept in memory, then a summary. */
 export function RevisionSession({ questions, onExit, onAnswer, onCreateAccount }: Props) {
+  const styles = useStyles();
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<Record<string, QuestionResult>>({});
 
@@ -62,10 +63,22 @@ export function RevisionSession({ questions, onExit, onAnswer, onCreateAccount }
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ colors }) => ({
   container: { flex: 1 },
-  header: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  counter: { color: colors.muted, fontSize: 15, fontWeight: '600' },
-  track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: colors.primary },
-});
+  header: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    width: '100%',
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
+  },
+  counter: { ...text.captionStrong, fontSize: 15, color: colors.muted },
+  track: {
+    height: 8,
+    borderRadius: radius.pill,
+    backgroundColor: colors.track,
+    overflow: 'hidden',
+  },
+  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: colors.accent },
+}));

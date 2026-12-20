@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
-import { colors } from '../theme';
+import { createStyles, minTouch, text } from '../theme';
 
 type Props = {
   label: string;
@@ -11,6 +11,7 @@ type Props = {
 
 /** A text-only link, with a tap area tall enough for a thumb. */
 export function TextLink({ label, onPress, muted = false }: Props) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="link"
@@ -24,9 +25,9 @@ export function TextLink({ label, onPress, muted = false }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  link: { minHeight: 44, justifyContent: 'center' },
+const useStyles = createStyles(({ colors }) => ({
+  link: { minHeight: minTouch, justifyContent: 'center' },
   pressed: { opacity: 0.6 },
-  label: { color: colors.primary, fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  muted: { color: colors.muted, fontWeight: '400', textDecorationLine: 'underline' },
-});
+  label: { ...text.bodyStrong, fontSize: 16, color: colors.accent, textAlign: 'center' },
+  muted: { ...text.body, fontSize: 16, color: colors.muted, textDecorationLine: 'underline' },
+}));

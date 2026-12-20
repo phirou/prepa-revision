@@ -30,6 +30,9 @@ const seed = (states: ReviewStates) => AsyncStorage.setItem(REVIEWS_KEY, JSON.st
 const saved = async (): Promise<ReviewStates> =>
   JSON.parse((await AsyncStorage.getItem(REVIEWS_KEY)) ?? '{}');
 const press = (label: string) => fireEvent.press(screen.getByRole('button', { name: label }));
+/** How many times the review states were written (the activity log is saved next to them). */
+const reviewSaves = () =>
+  jest.mocked(AsyncStorage.setItem).mock.calls.filter(([key]) => key === REVIEWS_KEY).length;
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -65,14 +68,14 @@ test('each answer updates and saves the box and due date of its question', async
   expect(await screen.findByText('Énoncé a')).toBeOnTheScreen();
 
   await press('juste-a');
-  await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(reviewSaves()).toBe(1));
   const afterFirst = await saved();
   expect(afterFirst.a).toMatchObject({ box: 2, lastResult: 'juste', seenCount: 1 });
   expect(Date.parse(afterFirst.a.dueAt)).toBeGreaterThan(Date.now());
 
   await press('Suivante');
   await press('faux-b');
-  await waitFor(() => expect(AsyncStorage.setItem).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(reviewSaves()).toBe(2));
   const afterSecond = await saved();
   expect(afterSecond.a).toEqual(afterFirst.a);
   expect(afterSecond.b).toMatchObject({ box: 1, lastResult: 'a_revoir', seenCount: 1 });

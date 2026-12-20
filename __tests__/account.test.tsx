@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import CompteScreen from '../app/compte';
-import HomeScreen from '../app/index';
+import CompteScreen from '../app/(tabs)/compte';
+import HomeScreen from '../app/(tabs)/index';
 import { RevisionSession } from '../src/components/RevisionSession';
 import { deleteAccountAndClear } from '../src/lib/account';
 import {

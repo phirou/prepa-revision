@@ -29,6 +29,10 @@ Pour tous $z, z' \in \mathbb{C}$ :
 - si $z' \neq 0$, $\left| \dfrac{z}{z'} \right| = \dfrac{|z|}{|z'|}$ ;
 - inégalité triangulaire : $|z + z'| \leq |z| + |z'|$.
 
+L’inégalité triangulaire vient du développement suivant (formule longue : sur un téléphone, elle défile de côté) :
+
+$$|z + z'|^2 = |z|^2 + |z'|^2 + 2\,\mathrm{Re}\left(z\overline{z'}\right) \leq |z|^2 + |z'|^2 + 2|z|\,|z'| = \left(|z| + |z'|\right)^2.$$
+
 ## Exemple
 
 $|1 + i| = \sqrt{1^2 + 1^2} = \sqrt{2}$.

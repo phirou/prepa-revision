@@ -11,7 +11,8 @@ import { FicheBody } from '../src/components/FicheBody.web';
 import { RevisionSession } from '../src/components/RevisionSession';
 import { sampleChapters } from '../src/data/sampleChapters';
 import { sampleQuestions } from '../src/data/sampleQuestions';
-import { currentChapterId, fitFrame, formatDate } from '../src/lib/library';
+import { animationUrl, currentChapterId, fitFrame, formatDate } from '../src/lib/library';
+import { fontFaceCss } from '../src/lib/mathFonts';
 import { getQueuedReports, resetReports } from '../src/lib/reports';
 import { resetReviewStore, REVIEWS_KEY } from '../src/lib/reviewStore';
 import type { Question } from '../src/lib/types';
@@ -282,6 +283,38 @@ describe('animation viewer', () => {
     expect(fitFrame({ width: 360, height: 600 }, 16 / 9)).toEqual({ width: 360, height: 202 });
     expect(fitFrame({ width: 900, height: 400 }, 16 / 9)).toEqual({ width: 711, height: 400 });
     expect(fitFrame({ width: 360, height: 600 }, null)).toEqual({ width: 360, height: 600 });
+  });
+
+  test('a tall animation (a page made for a phone) gets the whole width on a phone', () => {
+    // Phone: all the room, not 270 px at the exact 9:16 ratio.
+    expect(fitFrame({ width: 359, height: 483 }, 9 / 16)).toEqual({ width: 359, height: 483 });
+    // Wide screen: a phone's width, all the height.
+    expect(fitFrame({ width: 1000, height: 700 }, 9 / 16)).toEqual({ width: 420, height: 700 });
+    expect(fitFrame({ width: 1000, height: 1200 }, 3 / 4)).toEqual({ width: 900, height: 1200 });
+  });
+
+  test('an animation page is fetched where the app is served: root in dev, /prepa-revision on Pages', () => {
+    const base = process.env.EXPO_BASE_URL;
+    process.env.EXPO_BASE_URL = '/prepa-revision';
+    try {
+      // npm run web serves the app at the root, even though the build is configured for Pages.
+      expect(animationUrl('cercle', '/animation/cercle')).toBe('/content/animations/cercle.html');
+      expect(animationUrl('cercle', '/prepa-revision/animation/cercle')).toBe(
+        '/prepa-revision/content/animations/cercle.html',
+      );
+    } finally {
+      process.env.EXPO_BASE_URL = base;
+    }
+  });
+
+  test('math fonts point at the files the app serves', () => {
+    const css = fontFaceCss(
+      [{ family: 'KaTeX_AMS', style: 'normal', weight: '400', file: 'KaTeX_AMS-Regular.woff2' }],
+      '/prepa-revision/katex/fonts',
+    );
+    expect(css).toContain('font-family:KaTeX_AMS');
+    expect(css).toContain('url(/prepa-revision/katex/fonts/KaTeX_AMS-Regular.woff2)');
+    expect(css).not.toContain('http');
   });
 
   test('dates are written in French', () => {

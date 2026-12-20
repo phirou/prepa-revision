@@ -83,6 +83,22 @@ describe('content:check', () => {
     expect(errorsOf([ficheEntry('module', header)])).toEqual([]);
   });
 
+  test('a fresh draft with no summary yet passes, with a warning; a verified one does not', () => {
+    const draftHeader = {
+      ...HEADER,
+      summary: '',
+      verified: false,
+      verified_by: '',
+      verified_at: '',
+    };
+    const { items, problems } = content.validate([ficheEntry('module', draftHeader)], CHAPTERS);
+    expect(items).toHaveLength(1);
+    expect((problems as Problem[]).map((problem) => problem.level)).toEqual(['warning']);
+    expect(errorsOf([ficheEntry('module', { ...HEADER, summary: '' })])).toEqual([
+      'content/fiches/module.md : champ « summary » vide : écris le résumé avant de passer verified: true',
+    ]);
+  });
+
   test('rejects a missing licence, with the file name', () => {
     const { licence, ...header } = HEADER;
     void licence;
@@ -237,8 +253,11 @@ describe('front-matter', () => {
 });
 
 describe('fiche rendering', () => {
-  test('LaTeX becomes MathML, inline and displayed', () => {
-    const html = content.renderFiche('Soit $z = a + ib$.\n\n$$|z| = \\sqrt{a^2 + b^2}$$\n');
+  test('LaTeX becomes KaTeX HTML (drawn with its fonts) plus MathML for screen readers', () => {
+    const html = content.renderFiche('Soit $z \\in \\mathbb{C}$.\n\n$$|z| = \\sqrt{a^2 + b^2}$$\n');
+    expect(html).toContain('class="katex-html"');
+    expect(html).toContain('class="katex-display"');
+    expect(html).toContain('mathbb'); // ℂ drawn in KaTeX_AMS, not a plain C
     expect(html).toContain('<math');
     expect(html).toContain('display="block"');
     expect(html).not.toContain('$');
@@ -311,6 +330,18 @@ describe('content:build', () => {
       'anim-brouillon.html',
       'anim-verifiee.html',
     ]);
+  });
+
+  test('KaTeX styles and fonts are served by the app itself, never from a CDN', () => {
+    content.build({ root, production: true });
+    const index = fs.readFileSync(path.join(root, 'src/data/library.generated.ts'), 'utf8');
+    expect(index).toContain('export const KATEX_CSS');
+    expect(index).toContain('export const KATEX_FONTS');
+    expect(index).not.toContain('@font-face{'); // declared at runtime, see src/lib/mathFonts.ts
+    const fonts = fs.readdirSync(path.join(root, 'public/katex/fonts'));
+    expect(fonts).toContain('KaTeX_AMS-Regular.woff2');
+    expect(fonts).toContain('KaTeX_Main-Regular.woff2');
+    expect(fonts.every((name: string) => name.endsWith('.woff2'))).toBe(true);
   });
 
   test('every served animation page carries the content security policy', () => {

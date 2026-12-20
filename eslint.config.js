@@ -18,6 +18,7 @@ module.exports = defineConfig([
       '.expo/*',
       'coverage/*',
       'public/content/**',
+      'public/katex/**',
       'src/data/library.generated.ts',
     ],
   },

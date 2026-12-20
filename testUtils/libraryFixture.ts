@@ -1,8 +1,12 @@
 // Stands in for src/data/library.generated.ts in every test (moduleNameMapper in package.json),
 // so tests never depend on what is in content/ today, nor on content:build having run.
-import type { Animation, Fiche, LibraryItem } from '../src/lib/library';
+import type { Animation, Fiche, LibraryItem, MathFont } from '../src/lib/library';
 
 export const LIBRARY: LibraryItem[] = [];
+export const KATEX_CSS = '.katex{font:normal 1.21em KaTeX_Main,Times New Roman,serif}';
+export const KATEX_FONTS: MathFont[] = [
+  { family: 'KaTeX_AMS', style: 'normal', weight: '400', file: 'KaTeX_AMS-Regular.woff2' },
+];
 
 /** Replaces the library seen by the app. Call with no argument to empty it. */
 export function setLibrary(items: LibraryItem[] = []) {

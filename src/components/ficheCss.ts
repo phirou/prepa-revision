@@ -3,8 +3,6 @@
 import { fontNames, type Palette } from '../theme/tokens';
 
 const FALLBACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-// The math font of the device: MathML is drawn by the browser itself (no font to download).
-const MATH = '"STIX Two Math", "Cambria Math", "Latin Modern Math", math, serif';
 
 /**
  * CSS for `.fiche`. `color(name)` gives a palette color: a CSS variable on web (the theme
@@ -12,7 +10,9 @@ const MATH = '"STIX Two Math", "Cambria Math", "Latin Modern Math", math, serif'
  */
 export function ficheCss(color: (name: keyof Palette) => string): string {
   return `
-.fiche { color: ${color('text')}; font-family: ${fontNames.body}, ${FALLBACK}; font-size: 17px; line-height: 1.6; overflow-wrap: anywhere; }
+/* Never wider than the column: only a long display formula scrolls, inside its own box. */
+.fiche { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; color: ${color('text')}; font-family: ${fontNames.body}, ${FALLBACK}; font-size: 17px; line-height: 1.6; overflow-wrap: break-word; }
+.fiche p, .fiche li, .fiche h1, .fiche h2, .fiche h3, .fiche h4, .fiche blockquote { max-width: 100%; }
 .fiche > :first-child { margin-top: 0; }
 .fiche > :last-child { margin-bottom: 0; }
 .fiche p, .fiche ul, .fiche ol, .fiche blockquote, .fiche table { margin: 0 0 14px; }
@@ -32,8 +32,9 @@ export function ficheCss(color: (name: keyof Palette) => string): string {
 .fiche hr { border: 0; border-top: 1px solid ${color('border')}; margin: 22px 0; }
 .fiche table { border-collapse: collapse; display: block; overflow-x: auto; }
 .fiche th, .fiche td { padding: 6px 10px; border: 1px solid ${color('border')}; text-align: left; }
-.fiche math { font-family: ${MATH}; font-size: 1.12em; }
-.fiche .katex-display { display: block; overflow-x: auto; overflow-y: hidden; margin: 16px 0; padding: 4px 0; text-align: center; }
-.fiche .katex-display math { font-size: 1.2em; }
+/* KaTeX: its colors follow the text (currentColor), so the theme applies to the maths too. */
+.fiche .katex { font-size: 1.1em; color: inherit; }
+.fiche .katex-display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; margin: 14px 0; padding: 6px 0; text-align: center; -webkit-overflow-scrolling: touch; }
+.fiche .katex-display > .katex { font-size: 1.15em; }
 `;
 }

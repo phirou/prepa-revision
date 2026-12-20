@@ -60,9 +60,14 @@ ordinateur (avec un badge « Brouillon »), mais il n’est jamais mis en ligne.
 1. **Demande l’animation à Claude.** Dis-lui ce que tu veux montrer, et ajoute ces consignes :
 
    > Un seul fichier HTML, sans fichier à côté. Si tu as besoin d’une bibliothèque (p5.js,
-   > D3…), charge-la seulement depuis cdnjs.cloudflare.com ou cdn.jsdelivr.net. Pas de Google
-   > Fonts, pas d’image ni de son venant d’un autre site. La page doit s’adapter à la taille de
-   > la fenêtre (téléphone en portrait aussi) et au mode sombre (prefers-color-scheme).
+   > D3, KaTeX…), charge-la seulement depuis cdnjs.cloudflare.com ou cdn.jsdelivr.net. Pas de
+   > Google Fonts (garde les polices système), pas d’image ni de son venant d’un autre site.
+   > La page sera affichée dans un cadre isolé : n’utilise pas localStorage, sessionStorage,
+   > les cookies, fetch vers un autre site, alert/prompt/confirm, les formulaires ni les liens
+   > qui ouvrent une autre page (tout ça est bloqué). La page doit tenir dans 360 px de large
+   > sans que les boutons passent sur deux lignes, défiler verticalement si elle est haute, et suivre le mode
+   > sombre avec prefers-color-scheme (l’app lui transmet son propre thème). Écris les maths
+   > avec KaTeX, jamais en texte brut du genre u_n ou 10^-5.
 
 2. **Télécharge le fichier `.html`** que Claude a fait (bouton de téléchargement de l’artefact).
 
@@ -87,7 +92,9 @@ ordinateur (avec un badge « Brouillon »), mais il n’est jamais mis en ligne.
 
 5. **Remplis `cercle-unite.meta.json`** : les mêmes champs qu’une fiche, plus `aspect`, la forme
    de l’animation (`"16:9"` pour une animation large, `"1:1"` pour un carré, `"3:4"` pour une
-   animation haute). Sans `aspect` (`""`), l’animation prend toute la place.
+   animation haute). Sans `aspect` (`""`), l’animation prend toute la place. Une animation haute
+   (`"9:16"`, `"3:4"`) est vue comme une page de téléphone : elle prend toute la largeur du
+   téléphone et défile dans son cadre.
 
 6. Vérifie (voir [plus bas](#vérifier-avant-de-faire-un-commit)). Si `content:check` signale
    une « adresse externe », l’animation charge quelque chose d’un autre site : dans l’app, ce
@@ -204,8 +211,11 @@ En plus, `content:build` ajoute à chaque page une règle (Content-Security-Poli
 tout ce qui ne vient pas de cdnjs.cloudflare.com ou cdn.jsdelivr.net.
 
 Les fiches sont transformées en HTML au moment du build, sans laisser passer de HTML écrit à la
-main. Elles sont incluses dans l’app : elles se lisent même hors ligne. Une animation, elle, a
-besoin du réseau pour se charger.
+main. Les maths y sont dessinées par KaTeX, avec sa feuille de style et ses polices servies par
+l’app elle-même (copiées dans `public/katex/` par `content:build`, aucun CDN). L’app télécharge
+ces polices (environ 300 Ko) une fois ouverte : une fiche ouverte ensuite, même sans réseau,
+garde ses formules. Une animation, elle, a besoin du réseau pour se charger (et de ses
+bibliothèques sur le CDN, s’il y en a).
 
 ## Où va quoi
 

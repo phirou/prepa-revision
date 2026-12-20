@@ -91,8 +91,12 @@ npm run content:build                  # writes the index the app imports (runs 
 ```
 
 - `content:build` writes `src/data/library.generated.ts` (fiches pre-rendered to HTML, LaTeX
-  to MathML with KaTeX) and copies the animation pages to `public/content/animations/`. Both
-  are generated and git-ignored; `npm install` builds them once (postinstall).
+  to KaTeX HTML plus hidden MathML, and KaTeX's layout CSS), copies the animation pages to
+  `public/content/animations/` and KaTeX's woff2 fonts to `public/katex/fonts/` (self-hosted,
+  no CDN). All are generated and git-ignored; `npm install` builds them once (postinstall).
+- Web URLs for served files (animation pages, math fonts) go through `sitePath` in
+  `src/lib/webBase.ts`: the base path is read at runtime, because `npm run web` serves at the
+  root while the build is configured for `/prepa-revision`.
 - An item is shown only if it is `verified: true` with `verified_by` and `verified_at`.
   Drafts are visible in development with a "Brouillon" badge; the deploy job builds with
   `--production`, which leaves them out of the bundle and of the site.

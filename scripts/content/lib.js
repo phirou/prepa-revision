@@ -21,6 +21,8 @@ const ANIMATIONS_DIR = path.join('content', 'animations');
 const CHAPTERS_FILE = path.join('src', 'data', 'sampleChapters.ts');
 const INDEX_FILE = path.join('src', 'data', 'library.generated.ts');
 const PUBLIC_DIR = path.join('public', 'content');
+const KATEX_PUBLIC_DIR = path.join('public', 'katex');
+const KATEX_DIST = path.dirname(require.resolve('katex/dist/katex.min.css'));
 
 /** The only hosts an animation may load anything from. */
 const ALLOWED_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
@@ -178,11 +180,11 @@ markdown.renderer.rules.link_open = (tokens, index, options, env, self) => {
 };
 
 function renderMath(tex, displayMode) {
-  // MathML: drawn by the browser itself, with no stylesheet or font file to download, so a
-  // fiche reads the same offline. throwOnError: a typo in the LaTeX fails the check.
+  // KaTeX's own HTML (drawn with its CSS and fonts, served by the app itself: see katexAssets),
+  // plus hidden MathML for screen readers. throwOnError: a typo in the LaTeX fails the check.
   return katex.renderToString(tex, {
     displayMode,
-    output: 'mathml',
+    output: 'htmlAndMathml',
     throwOnError: true,
     strict: false,
     trust: false,
@@ -204,6 +206,30 @@ function renderFiche(source) {
     .replace(/<p>KXMATH(\d+)KX<\/p>/g, (_, i) => maths[Number(i)])
     .replace(/KXMATH(\d+)KX/g, (_, i) => maths[Number(i)])
     .trim();
+}
+
+/**
+ * KaTeX's stylesheet, split for the app: the layout rules (bundled, so they are in the page at
+ * once) and the font faces (declared at runtime, with the base path the site is really served
+ * under). Only the woff2 files are used: every browser that runs the app reads them.
+ */
+function katexAssets() {
+  const css = fs.readFileSync(path.join(KATEX_DIST, 'katex.min.css'), 'utf8');
+  const fonts = [];
+  const layout = css.replace(/@font-face\{([^}]*)\}/g, (_, body) => {
+    const read = (name) => new RegExp(`${name}:([^;]+)`).exec(body)?.[1].trim();
+    const file = /url\(fonts\/([^)]+\.woff2)\)/.exec(body)?.[1];
+    if (file) {
+      fonts.push({
+        family: read('font-family'),
+        style: read('font-style') ?? 'normal',
+        weight: read('font-weight') ?? '400',
+        file,
+      });
+    }
+    return '';
+  });
+  return { css: layout, fonts };
 }
 
 // ------------------------------------------------------------------------------------------
@@ -401,8 +427,17 @@ function validate(entries, chapters) {
       for (const key of Object.keys(data)) {
         if (!known.includes(key)) warn(`champ « ${key} » inconnu, il est ignoré`, fileOfData);
       }
-      for (const key of ['title', 'chapter', 'summary', 'source', 'author']) {
+      for (const key of ['title', 'chapter', 'source', 'author']) {
         if (!isFilled(data[key])) error(`champ « ${key} » manquant ou vide`, fileOfData);
+      }
+      // A fresh draft (content:new) has no summary yet: it still shows up, as a draft, so it
+      // can be looked at in the app. It must be written before the item is marked as verified.
+      if (!isFilled(data.summary)) {
+        if (data.verified === true) {
+          error('champ « summary » vide : écris le résumé avant de passer verified: true', fileOfData);
+        } else {
+          warn('résumé (« summary ») vide : à écrire avant de passer verified: true', fileOfData);
+        }
       }
 
       if (isFilled(data.chapter) && !chapters.includes(data.chapter)) {
@@ -469,7 +504,7 @@ function validate(entries, chapters) {
         slug: entry.slug,
         title: data.title.trim(),
         chapter: data.chapter,
-        summary: data.summary.trim(),
+        summary: isFilled(data.summary) ? data.summary.trim() : '',
         source: data.source.trim(),
         licence: data.licence.trim(),
         licenceKind: kind,
@@ -506,7 +541,7 @@ function itemsForBuild(items, { production }) {
   return production ? items.filter((item) => item.verified) : items;
 }
 
-function indexSource(items) {
+function indexSource(items, katexStyles) {
   const entries = items.map((item) => {
     const { page, ...rest } = item;
     void page;
@@ -514,9 +549,15 @@ function indexSource(items) {
   });
   return [
     '// Généré par `npm run content:build` à partir de content/. Ne pas modifier à la main.',
-    "import type { LibraryItem } from '../lib/library';",
+    "import type { LibraryItem, MathFont } from '../lib/library';",
     '',
     `export const LIBRARY: LibraryItem[] = ${JSON.stringify(entries, null, 2)};`,
+    '',
+    '/** KaTeX layout rules (katex.min.css without its @font-face rules). */',
+    `export const KATEX_CSS: string = ${JSON.stringify(katexStyles.css)};`,
+    '',
+    '/** KaTeX font faces; the files are in public/katex/fonts/. */',
+    `export const KATEX_FONTS: MathFont[] = ${JSON.stringify(katexStyles.fonts, null, 2)};`,
     '',
   ].join('\n');
 }
@@ -529,7 +570,16 @@ function build({ root = ROOT, production = false } = {}) {
   const { items, problems } = check(root);
   const included = itemsForBuild(items, { production });
 
-  fs.writeFileSync(path.join(root, INDEX_FILE), indexSource(included));
+  const katexStyles = katexAssets();
+  fs.writeFileSync(path.join(root, INDEX_FILE), indexSource(included, katexStyles));
+
+  // KaTeX fonts, served by the app itself (no CDN): fiches keep their maths offline.
+  const fontsDir = path.join(root, KATEX_PUBLIC_DIR, 'fonts');
+  fs.rmSync(path.join(root, KATEX_PUBLIC_DIR), { recursive: true, force: true });
+  fs.mkdirSync(fontsDir, { recursive: true });
+  for (const font of katexStyles.fonts) {
+    fs.copyFileSync(path.join(KATEX_DIST, 'fonts', font.file), path.join(fontsDir, font.file));
+  }
 
   const publicDir = path.join(root, PUBLIC_DIR);
   fs.rmSync(publicDir, { recursive: true, force: true });
@@ -655,6 +705,7 @@ module.exports = {
   createItem,
   externalHosts,
   itemsForBuild,
+  katexAssets,
   loadEntries,
   needsAttribution,
   parseFrontMatter,

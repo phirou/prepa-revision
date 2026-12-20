@@ -1,10 +1,11 @@
 // The Bibliothèque: revision sheets (fiches) and interactive animations written and checked by
 // hand in content/ (see CONTENT.md). `npm run content:build` turns them into
 // src/data/library.generated.ts; this module is the only one that reads it.
-import { LIBRARY } from '../data/library.generated';
+import { KATEX_CSS, KATEX_FONTS, LIBRARY } from '../data/library.generated';
 import { sampleChapters } from '../data/sampleChapters';
 import { buildSession, isMastered, reviewOf, type ReviewStates } from './scheduler';
 import type { Chapter, Question } from './types';
+import { sitePath } from './webBase';
 
 export type LicenceKind = 'own' | 'CC0' | 'CC-BY' | 'CC-BY-SA' | 'Licence Ouverte';
 
@@ -39,6 +40,13 @@ export type Animation = ItemBase & {
 };
 
 export type LibraryItem = Fiche | Animation;
+
+/** A KaTeX font face (file in public/katex/fonts/, copied there by content:build). */
+export type MathFont = { family: string; style: string; weight: string; file: string };
+
+/** KaTeX's layout rules, without the font faces (see mathFonts.ts). */
+export const katexCss: string = KATEX_CSS;
+export const mathFonts: readonly MathFont[] = KATEX_FONTS;
 export type LibraryKind = LibraryItem['kind'];
 
 /** Shown to the user: checked by someone who signed and dated it. */
@@ -64,6 +72,11 @@ function byChapterThenTitle(a: LibraryItem, b: LibraryItem): number {
 /** The items this build may show, in programme order. */
 export function libraryItems(): LibraryItem[] {
   return visibleItems(LIBRARY, __DEV__).sort(byChapterThenTitle);
+}
+
+/** True when this build has at least one fiche: then the maths fonts are worth loading. */
+export function hasFiches(): boolean {
+  return libraryItems().some((item) => item.kind === 'fiche');
 }
 
 export function findItem(kind: LibraryKind, slug: string): LibraryItem | undefined {
@@ -128,12 +141,12 @@ export function reportKey(item: LibraryItem): string {
   return `library:${item.slug}`;
 }
 
-// Site base path (app.json experiments.baseUrl), inlined at build time. '' at the root.
-const BASE = process.env.EXPO_BASE_URL ?? '';
-
-/** Where the web build serves an animation page (copied there by content:build). */
-export function animationUrl(slug: string): string {
-  return `${BASE}/content/animations/${slug}.html`;
+/**
+ * Where the site serves an animation page (copied there by content:build), for the page the
+ * user is on: at the root in dev, under /prepa-revision on GitHub Pages.
+ */
+export function animationUrl(slug: string, pathname?: string): string {
+  return sitePath(`/content/animations/${slug}.html`, pathname);
 }
 
 /**
@@ -159,15 +172,26 @@ export function currentChapterId(
   return open?.id ?? null;
 }
 
+/** Below this width, a page made for a phone starts to wrap its buttons and labels. */
+const PHONE_WIDTH = 420;
+
 /**
- * The size of an animation's frame in the space available: as large as possible at its aspect
- * ratio (width / height), or all the space when it has none.
+ * The size of an animation's frame in the space available.
+ * - Wide or square (16:9, 1:1): as large as possible at its aspect ratio (width / height).
+ * - Tall (9:16, 3:4): a page made for a phone, which scrolls inside its frame. It gets all the
+ *   height, and the whole width on a phone; on a wider screen, a phone's width rather than a
+ *   sliver at the exact ratio, which would squeeze its layout.
+ * - No aspect: all the space.
  */
 export function fitFrame(
   space: { width: number; height: number },
   aspect: number | null,
 ): { width: number; height: number } {
   if (!aspect) return { width: space.width, height: space.height };
+  if (aspect < 1) {
+    const width = Math.min(space.width, Math.max(space.height * aspect, PHONE_WIDTH));
+    return { width: Math.floor(width), height: Math.floor(space.height) };
+  }
   const width = Math.min(space.width, space.height * aspect);
   return { width: Math.floor(width), height: Math.floor(width / aspect) };
 }

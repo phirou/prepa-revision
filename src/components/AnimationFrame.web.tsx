@@ -86,6 +86,17 @@ function FrameLoader({ url, title, width, height, onRetry }: Props & { onRetry: 
     };
   }, [url]);
 
+  // The frame fires "load" once the page and its scripts are in (sandboxed or not, the event
+  // reaches this element). If a CDN script hangs, show the frame anyway rather than spin forever.
+  useEffect(() => {
+    if (page === null) return;
+    const timer = setTimeout(
+      () => setStatus((current) => (current === 'loading' ? 'ready' : current)),
+      TIMEOUT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [page]);
+
   if (status === 'failed') {
     return (
       <View style={[styles.box, styles.fallback, { width, height }]} accessibilityRole="alert">

@@ -82,6 +82,7 @@ const useStyles = createStyles(({ colors }) => ({
   title: { ...text.title, color: colors.text },
   // The margin rule of a school notebook, in ink.
   page: {
+    minWidth: 0,
     marginTop: spacing.md,
     marginBottom: spacing.lg,
     paddingLeft: spacing.md,

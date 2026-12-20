@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { getSupabase, isSupabaseConfigured } from './supabase';
+import { webAppUrl } from './webBase';
 
 export type AuthState = {
   /** disabled: no Supabase keys in this build. loading: saved session not read yet. */
@@ -149,30 +150,8 @@ export function useLinkState(): LinkState {
 // Links sent by email
 // ------------------------------------------------------------------------------------------
 
-/** Joins the site origin, its base path (app.json experiments.baseUrl) and a route. */
-export function buildWebUrl(origin: string, basePath: string, path: string): string {
-  return `${origin.replace(/\/+$/, '')}${basePath.replace(/\/+$/, '')}${path}`;
-}
-
-/**
- * The base path the page is really served under: the configured one (experiments.baseUrl)
- * only when the current path is inside it. The dev server serves the app at the root, the
- * GitHub Pages build under /prepa-revision, and both builds carry the same configured value.
- */
-export function servedBasePath(configured: string, pathname: string): string {
-  const base = configured.replace(/\/+$/, '');
-  if (base === '') return '';
-  return pathname === base || pathname.startsWith(`${base}/`) ? base : '';
-}
-
-/** Absolute URL of a route of the app, for the page at `location`. */
-export function webAppUrl(
-  location: { origin: string; pathname: string },
-  configuredBase: string,
-  path: string,
-): string {
-  return buildWebUrl(location.origin, servedBasePath(configuredBase, location.pathname), path);
-}
+// The base-path helpers live in webBase.ts (shared with the library); kept exported here.
+export { buildWebUrl, servedBasePath, webAppUrl } from './webBase';
 
 /**
  * Absolute URL of a screen of this very app, for the links in confirmation and reset emails.

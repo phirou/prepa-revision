@@ -48,7 +48,7 @@ export function LibraryCard({ item }: Props) {
       <View style={styles.body}>
         <Text style={styles.kind}>{KIND_LABEL[item.kind]}</Text>
         <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.summary}>{item.summary}</Text>
+        {item.summary ? <Text style={styles.summary}>{item.summary}</Text> : null}
         {verified ? <Text style={styles.verified}>✓ {verified}</Text> : <DraftBadge />}
       </View>
     </Pressable>

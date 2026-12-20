@@ -12,15 +12,23 @@ type Props = {
   onExit: () => void;
   /** Called once per question, when the user answers (QCM) or self-grades (cours). */
   onAnswer?: (question: Question, result: QuestionResult) => void;
+  /** Opens the account screen, from the light invitation on the summary. */
+  onCreateAccount?: () => void;
 };
 
 /** A session = the given questions in order, results kept in memory, then a summary. */
-export function RevisionSession({ questions, onExit, onAnswer }: Props) {
+export function RevisionSession({ questions, onExit, onAnswer, onCreateAccount }: Props) {
   const [index, setIndex] = useState(0);
   const [results, setResults] = useState<Record<string, QuestionResult>>({});
 
   if (index >= questions.length) {
-    return <SessionSummary summary={summarize(results)} onExit={onExit} />;
+    return (
+      <SessionSummary
+        summary={summarize(results)}
+        onExit={onExit}
+        onCreateAccount={onCreateAccount}
+      />
+    );
   }
 
   const question = questions[index];

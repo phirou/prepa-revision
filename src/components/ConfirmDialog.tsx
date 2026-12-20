@@ -13,7 +13,14 @@ type Props = {
 };
 
 /** "Are you sure?" for destructive actions. Works the same on web and native. */
-export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel }: Props) {
+export function ConfirmDialog({
+  visible,
+  title,
+  message,
+  confirmLabel,
+  onConfirm,
+  onCancel,
+}: Props) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>

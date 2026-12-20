@@ -100,9 +100,7 @@ function readLinkError(): string | null {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   const { search, hash } = window.location;
   const failed = /[?&#]error(_code)?=/.test(search) || /[?&#]error(_code)?=/.test(hash);
-  return failed
-    ? 'Ce lien n’est plus valide ou a déjà été utilisé. Demande-en un nouveau.'
-    : null;
+  return failed ? 'Ce lien n’est plus valide ou a déjà été utilisé. Demande-en un nouveau.' : null;
 }
 
 /** A message when the page was opened from an email link that Supabase refused, else null. */

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,13 +9,15 @@ import { PrimaryButton } from './PrimaryButton';
 type Props = {
   summary: Summary;
   onExit: () => void;
+  /** Opens the account screen. Without it, the "create an account" line is never shown. */
+  onCreateAccount?: () => void;
 };
 
-export function SessionSummary({ summary, onExit }: Props) {
+export function SessionSummary({ summary, onExit, onCreateAccount }: Props) {
   const auth = useAuth();
   const [nudgeDismissed, setNudgeDismissed] = useState(false);
   // Only for someone who could create an account and has none: never when accounts are off.
-  const showNudge = auth.status === 'signedOut' && !nudgeDismissed;
+  const showNudge = onCreateAccount && auth.status === 'signedOut' && !nudgeDismissed;
 
   return (
     <View style={styles.container}>
@@ -31,11 +32,7 @@ export function SessionSummary({ summary, onExit }: Props) {
         </View>
         {showNudge ? (
           <View style={styles.nudge}>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push('/compte')}
-              style={styles.nudgeLink}
-            >
+            <Pressable accessibilityRole="link" onPress={onCreateAccount} style={styles.nudgeLink}>
               <Text style={styles.nudgeText}>Crée un compte pour garder ta progression</Text>
             </Pressable>
             <Pressable

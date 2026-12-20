@@ -10,7 +10,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { useSyncExternalStore } from 'react';
 
 import { getAuth, isNetworkError, subscribeAuth } from './auth';
-import { clearReviews, getReviews, loadReviews, onReviewRecorded, updateReviews } from './reviewStore';
+import {
+  clearReviews,
+  getReviews,
+  loadReviews,
+  onReviewRecorded,
+  updateReviews,
+} from './reviewStore';
 import { getJSON, removeKey, setJSON } from './storage';
 import { getSupabase } from './supabase';
 import { chunk, mergeReviews, toRemote, type RemoteReview } from './syncCore';

@@ -30,7 +30,8 @@ export function PrimaryButton({ label, onPress, variant = 'primary', disabled = 
     >
       <Text
         style={[styles.label, secondary && styles.secondaryLabel, danger && styles.dangerLabel]}
-      >{label}
+      >
+        {label}
       </Text>
     </Pressable>
   );

@@ -8,8 +8,8 @@ import { isSupabaseConfigured } from '../src/lib/supabase';
 import { createStyles, text } from '../src/theme';
 
 // This page describes what the code really stores. Update it with every change to
-// src/lib/reviewStore.ts, activityStore.ts, onboarding.ts, themeStore.ts, auth.ts, reports.ts
-// or supabase/migrations. No legal boilerplate here.
+// src/lib/reviewStore.ts, activityStore.ts, onboarding.ts, themeStore.ts, auth.ts, reports.ts,
+// the library (scripts/content/lib.js: allowed hosts) or supabase/migrations. No legal boilerplate here.
 
 function Section({ title, lines }: { title: string; lines: string[] }) {
   const styles = useStyles();
@@ -70,6 +70,14 @@ export default function PrivacyScreen() {
           isSupabaseConfigured
             ? 'Ils servent à corriger les questions. N’y écris pas d’infos personnelles.'
             : 'Dans cette version, ils restent sur cet appareil et ne sont pas envoyés.',
+        ]}
+      />
+
+      <Section
+        title="Bibliothèque"
+        lines={[
+          'Les fiches sont incluses dans l’application : les lire n’envoie rien.',
+          'Une animation peut charger des programmes depuis cdnjs.cloudflare.com ou cdn.jsdelivr.net. Comme pour tout site, ces services voient alors ton adresse IP. Rien d’autre ne leur est envoyé, et l’animation n’a pas accès à tes données dans l’application.',
         ]}
       />
 

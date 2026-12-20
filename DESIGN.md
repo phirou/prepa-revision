@@ -124,8 +124,21 @@ the bold role instead. No all-caps labels.
 | `EmptyState`                           | Nothing here yet, and what to do about it                                             |
 | `ProgressBar`                          | A bar. `tone="gold"` is reserved for XP                                               |
 | `LevelMeter`, `StreakChip`, `Stamp`    | The game layer                                                                        |
-| `Icon`                                 | The five pictograms (tabs, flame)                                                     |
+| `Icon`                                 | The pictograms (tabs, flame, fiche, animation)                                        |
+| `LibraryCard`, `DraftBadge`            | A fiche or an animation in a list; "Brouillon" (dashed, like every "not yet")         |
+| `ItemFooter`                           | Under a library item: who verified it and when, source or attribution, report link    |
+| `FicheBody`, `AnimationFrame`          | The fiche's HTML (`ficheCss.ts`) and the sandboxed animation frame. Web only for now  |
 | `TabBar`                               | The bottom tab bar                                                                    |
+
+## The library
+
+- **A fiche is a page of the notebook.** Its text sits against an ink margin rule
+  (`borderLeft` in `accent`), in the app's own faces: Atkinson for the text, Bricolage for the
+  part titles. Maths is MathML, drawn by the browser in the device's math font.
+- **The chapter filter is at the bottom** of the Bibliothèque, above the tab bar, where the
+  thumb is. It only appears when there is more than one chapter to choose from.
+- **An animation takes the whole screen** at its aspect ratio; "Retour" is a full-width button
+  at the bottom.
 
 ## How to add a screen
 

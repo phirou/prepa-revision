@@ -154,7 +154,9 @@ describe('content:check', () => {
 
     const wrongYear = check('mp.maths.series-numeriques');
     expect(wrongYear.items).toEqual([]); // not imported under the guessed chapter
-    expect(wrongYear.problems[0].message).toContain('chapitre « mp.maths.series-numeriques » inconnu');
+    expect(wrongYear.problems[0].message).toContain(
+      'chapitre « mp.maths.series-numeriques » inconnu',
+    );
     expect(wrongYear.problems[0].message).toContain(
       'Tu voulais dire « mpsi.maths.series-numeriques » ?',
     );

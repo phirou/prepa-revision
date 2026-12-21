@@ -17,34 +17,39 @@ function print(problems) {
   }
 }
 
+function count(list, singular, verifiedWord) {
+  const verified = list.filter((entry) => entry.verified).length;
+  const drafts = list.length - verified;
+  return `${plural(list.length, singular)} (${verified} ${verifiedWord}${verified > 1 ? 's' : ''}, ${plural(drafts, 'brouillon')})`;
+}
+
 function runCheck() {
-  const { problems, items } = content.check();
+  const { problems, items, questions } = content.check();
   print(problems);
   const errors = problems.filter((problem) => problem.level === 'error').length;
   const warnings = problems.length - errors;
-  const verified = items.filter((item) => item.verified).length;
   if (errors > 0) {
     console.log(`\n${plural(errors, 'erreur')}, ${plural(warnings, 'avertissement')}. Corrige les erreurs puis relance npm run content:check.`);
     process.exitCode = 1;
     return;
   }
   console.log(
-    `${problems.length > 0 ? '\n' : ''}Contenu OK : ${plural(items.length, 'élément')} (${verified} vérifié${verified > 1 ? 's' : ''}, ${items.length - verified} brouillon${items.length - verified > 1 ? 's' : ''})${warnings > 0 ? `, ${plural(warnings, 'avertissement')}` : ''}.`,
+    `${problems.length > 0 ? '\n' : ''}Contenu OK : ${count(items, 'élément', 'vérifié')}, ${count(questions, 'question', 'vérifiée')}${warnings > 0 ? `, ${plural(warnings, 'avertissement')}` : ''}.`,
   );
 }
 
 function runBuild(args) {
   const production = args.includes('--production');
-  const { items, problems } = content.build({ production });
+  const { items, questions, problems } = content.build({ production });
   const errors = problems.filter((problem) => problem.level === 'error');
-  // Never fails: an item with an error is simply left out, and content:check (run in CI) says why.
+  // Never fails: what has an error is simply left out, and content:check (run in CI) says why.
   if (errors.length > 0) {
     console.log(
-      `content:build : ${plural(errors.length, 'erreur')}, les éléments concernés sont laissés de côté. Lance npm run content:check pour le détail.`,
+      `content:build : ${plural(errors.length, 'erreur')}, ce qui est concerné est laissé de côté. Lance npm run content:check pour le détail.`,
     );
   }
   console.log(
-    `content:build : ${plural(items.length, 'élément')} dans l’app${production ? ' (vérifiés seulement)' : ''}.`,
+    `content:build : ${plural(items.length, 'élément')} et ${plural(questions.length, 'question')} dans l’app${production ? ' (vérifiés seulement)' : ''}.`,
   );
 }
 

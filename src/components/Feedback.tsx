@@ -1,16 +1,20 @@
 import { Text, View } from 'react-native';
 
 import { createStyles, radius, spacing, text } from '../theme';
+import { MathText } from './MathText';
 
 type Props = {
   /** Omitted for a question de cours before the user has self-graded. */
   verdict?: 'juste' | 'faux';
   /** The expected answer, when it should be spelled out. */
   answer?: string;
+  /** `answer` and `explication` rendered at build time (formulas), when they are not plain text. */
+  answerHtml?: string;
   explication: string;
+  explicationHtml?: string;
 };
 
-export function Feedback({ verdict, answer, explication }: Props) {
+export function Feedback({ verdict, answer, answerHtml, explication, explicationHtml }: Props) {
   const styles = useStyles();
   return (
     <View
@@ -25,12 +29,12 @@ export function Feedback({ verdict, answer, explication }: Props) {
       {answer ? (
         <View style={styles.section}>
           <Text style={styles.heading}>Réponse</Text>
-          <Text style={styles.body}>{answer}</Text>
+          <MathText text={answer} html={answerHtml} style={styles.body} />
         </View>
       ) : null}
       <View style={styles.section}>
         <Text style={styles.heading}>Explication</Text>
-        <Text style={styles.body}>{explication}</Text>
+        <MathText text={explication} html={explicationHtml} style={styles.body} />
       </View>
     </View>
   );

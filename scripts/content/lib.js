@@ -5,9 +5,11 @@
 //   content/fiches/<slug>.md                Markdown + LaTeX, with a front-matter header
 //   content/animations/<slug>.html          an HTML page (made with Claude, for example)
 //   content/animations/<slug>.meta.json     the same header fields, as JSON
+//   content/questions/<chapter-id>.json     a list of questions (QCM and questions de cours)
 //
 // Output (both generated, never committed):
-//   src/data/library.generated.ts           the typed index the app imports (fiches pre-rendered)
+//   src/data/library.generated.ts           the typed index the app imports (fiches and
+//                                           questions pre-rendered: Markdown and LaTeX to HTML)
 //   public/content/animations/<slug>.html   served by the web build as-is
 const fs = require('node:fs');
 const path = require('node:path');
@@ -19,6 +21,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 
 const FICHES_DIR = path.join('content', 'fiches');
 const ANIMATIONS_DIR = path.join('content', 'animations');
+const QUESTIONS_DIR = path.join('content', 'questions');
 const CATALOG_FILE = path.join('content', 'catalog.json');
 const INDEX_FILE = path.join('src', 'data', 'library.generated.ts');
 const PUBLIC_DIR = path.join('public', 'content');
@@ -42,8 +45,26 @@ const FIELDS = [
   'verified_at',
 ];
 const ANIMATION_FIELDS = [...FIELDS, 'aspect'];
+const QUESTION_FIELDS = [
+  'id',
+  'chapter',
+  'type',
+  'enonce',
+  'choices',
+  'reponse',
+  'explication',
+  'difficulte',
+  'source',
+  'licence',
+  'verified',
+  'verified_by',
+  'verified_at',
+];
+const CHOICE_FIELDS = ['texte', 'correct', 'error_type'];
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A question id: lowercase letters and digits, with dots and dashes inside (mpsi.maths.suites-q01). */
+const QUESTION_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 /** A chapter id: <filière>.<matière>.<slug>, as in mpsi.maths.nombres-complexes. */
 const CHAPTER_ID = /^([a-z0-9]+)\.([a-z0-9]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -198,17 +219,39 @@ function renderMath(tex, displayMode) {
  * Markdown with $inline$ and $$display$$ maths, to HTML. Raw HTML in the Markdown is shown as
  * text, never interpreted. "\$" writes a dollar sign. Throws on invalid LaTeX.
  */
-function renderFiche(source) {
+/** Renders every $…$ and $$…$$ of `source` and puts a placeholder in its place. */
+function extractMaths(source) {
   const maths = [];
   const keep = (html) => `KXMATH${maths.push(html) - 1}KX`;
   const text = source
     .replace(/(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$/g, (_, tex) => keep(renderMath(tex.trim(), true)))
     .replace(/(?<!\\)\$((?:\\.|[^$\\])+?)\$/g, (_, tex) => keep(renderMath(tex.trim(), false)));
+  return { text, maths };
+}
+
+function renderFiche(source) {
+  const { text, maths } = extractMaths(source);
   return markdown
     .render(text)
     .replace(/<p>KXMATH(\d+)KX<\/p>/g, (_, i) => maths[Number(i)])
     .replace(/KXMATH(\d+)KX/g, (_, i) => maths[Number(i)])
     .trim();
+}
+
+/**
+ * A line of a question (statement, choice, answer, explanation), to HTML: LaTeX as in a fiche,
+ * plus **bold**, *italics* and `code`. No block (no paragraph, no list): the app puts it inside
+ * its own text. Raw HTML is shown as text. Throws on invalid LaTeX.
+ */
+function renderText(source) {
+  const { text, maths } = extractMaths(source);
+  return markdown.renderInline(text).replace(/KXMATH(\d+)KX/g, (_, i) => maths[Number(i)]);
+}
+
+/** The HTML of a line, or null when it is plain text: the app then shows the text itself. */
+function htmlOrNull(source) {
+  const html = renderText(source);
+  return html === markdown.utils.escapeHtml(source) ? null : html;
 }
 
 /**
@@ -474,6 +517,22 @@ function loadEntries(root = ROOT) {
       hasMeta: names.includes(`${slug}.meta.json`),
     });
   }
+
+  for (const name of listFiles(path.join(root, QUESTIONS_DIR)).sort()) {
+    const file = path.join(QUESTIONS_DIR, name);
+    if (!name.endsWith('.json')) {
+      entries.push({ kind: 'other', file, slug: null });
+      continue;
+    }
+    let data = null;
+    let parseError = null;
+    try {
+      data = JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+    } catch (error) {
+      parseError = `JSON invalide (${error.message})`;
+    }
+    entries.push({ kind: 'questions', file, name: name.slice(0, -'.json'.length), data, parseError });
+  }
   return entries;
 }
 
@@ -491,14 +550,174 @@ function isRealDate(value) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
+function latexError(cause) {
+  return String(cause.message).replace(/^KaTeX parse error: /, '');
+}
+
 /**
- * Checks every entry. Returns { problems, items }: problems are { level: 'error' | 'warning',
- * file, message } in French; items are the entries with no error, ready for the index.
+ * Checks one file of questions. Pushes its problems (each with the question's id) and returns
+ * the questions with no error, in the shape the app uses (see Question in src/lib/types.ts).
+ */
+function validateQuestions(entry, chapters, seenIds, problems) {
+  const fileError = (message) => problems.push({ level: 'error', file: entry.file, message });
+  if (entry.parseError) {
+    fileError(entry.parseError);
+    return [];
+  }
+  if (!Array.isArray(entry.data)) {
+    fileError('le fichier doit contenir une liste de questions : [ { … }, { … } ]');
+    return [];
+  }
+
+  const valid = [];
+  entry.data.forEach((raw, index) => {
+    const id = raw && typeof raw.id === 'string' ? raw.id.trim() : '';
+    const label = id ? `question « ${id} »` : `question n° ${index + 1}`;
+    let failed = false;
+    const error = (message) => {
+      failed = true;
+      problems.push({ level: 'error', file: entry.file, id: id || null, message: `${label} : ${message}` });
+    };
+    const warn = (message) =>
+      problems.push({ level: 'warning', file: entry.file, id: id || null, message: `${label} : ${message}` });
+
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      error('ce n’est pas un objet { "id": …, "chapter": …, … }');
+      return;
+    }
+    for (const key of Object.keys(raw)) {
+      if (!QUESTION_FIELDS.includes(key)) warn(`champ « ${key} » inconnu, il est ignoré`);
+    }
+
+    if (!id) {
+      error('champ « id » manquant ou vide');
+    } else if (!QUESTION_ID.test(id)) {
+      error('« id » invalide : minuscules, chiffres, points et tirets seulement (ex. mpsi.maths.suites-reelles-q01)');
+    } else if (seenIds.has(id)) {
+      error(`l’id est déjà pris par une question de ${seenIds.get(id)} : chaque question doit avoir un id unique`);
+    } else {
+      seenIds.set(id, entry.file);
+    }
+
+    if (!isFilled(raw.chapter)) {
+      error('champ « chapter » manquant ou vide');
+    } else if (!chapters.includes(raw.chapter)) {
+      error(unknownChapterMessage(raw.chapter, chapters));
+    } else if (raw.chapter !== entry.name) {
+      warn(`elle est dans ${entry.file} mais son chapitre est « ${raw.chapter} » : range-la dans ${path.join(QUESTIONS_DIR, `${raw.chapter}.json`)}`);
+    }
+
+    const isQcm = raw.type === 'qcm';
+    if (raw.type !== 'qcm' && raw.type !== 'cours') {
+      error(`« type » doit valoir "qcm" ou "cours"${raw.type === undefined ? '' : ` (trouvé : ${JSON.stringify(raw.type)})`}`);
+    }
+    if (!isFilled(raw.enonce)) error('champ « enonce » manquant ou vide');
+    if (!isFilled(raw.explication)) error('champ « explication » manquant ou vide');
+    if (!Number.isInteger(raw.difficulte) || raw.difficulte < 1 || raw.difficulte > 5) {
+      error('« difficulte » doit être un entier de 1 (facile) à 5 (difficile)');
+    }
+
+    let choices = [];
+    if (isQcm) {
+      if (!Array.isArray(raw.choices) || raw.choices.length < 2) {
+        error('un QCM a besoin de « choices » : une liste d’au moins 2 réponses');
+      } else {
+        const wellFormed = raw.choices.every(
+          (choice) =>
+            choice && typeof choice === 'object' && isFilled(choice.texte) && typeof choice.correct === 'boolean',
+        );
+        if (!wellFormed) {
+          error('chaque réponse de « choices » doit être de la forme { "texte": "…", "correct": true ou false }');
+        } else {
+          choices = raw.choices;
+          const right = choices.filter((choice) => choice.correct).length;
+          if (right !== 1) {
+            error(`${right} réponse${right > 1 ? 's' : ''} marquée${right > 1 ? 's' : ''} "correct": true : il en faut exactement une`);
+          }
+          if (choices.length !== 4) warn(`${choices.length} réponses au lieu de 4`);
+          for (const choice of choices) {
+            for (const key of Object.keys(choice)) {
+              if (!CHOICE_FIELDS.includes(key)) warn(`champ « ${key} » inconnu dans une réponse, il est ignoré`);
+            }
+          }
+        }
+      }
+    } else if (raw.type === 'cours') {
+      if (!isFilled(raw.reponse)) error('une question de cours a besoin de « reponse » : la réponse attendue');
+    }
+
+    const licence = checkLicence(raw.licence);
+    if (!licence.ok) error(licence.message);
+    if (!isFilled(raw.source)) {
+      error('champ « source » manquant ou vide');
+    } else if (/annales?\b|sujets? de concours/i.test(raw.source)) {
+      error(`source « ${raw.source} » refusée : les sujets de concours (annales) ne peuvent pas être republiés`);
+    }
+
+    if (typeof raw.verified !== 'boolean') {
+      error('champ « verified » manquant : il vaut true (vérifiée) ou false (brouillon)');
+    } else if (raw.verified) {
+      if (!isFilled(raw.verified_by)) error('verified: true sans « verified_by » : passe par npm run content:verify');
+      if (!isFilled(raw.verified_at)) error('verified: true sans « verified_at » : passe par npm run content:verify');
+    }
+    if (isFilled(raw.verified_at) && !isRealDate(raw.verified_at)) {
+      error(`date « ${raw.verified_at} » invalide : format AAAA-MM-JJ (ex. 2026-12-20)`);
+    }
+
+    // LaTeX and Markdown to HTML, now: a typo in a formula fails here, with the question's id.
+    const render = (field, text) => {
+      if (!isFilled(text)) return null;
+      try {
+        return htmlOrNull(text);
+      } catch (cause) {
+        error(`formule LaTeX invalide dans « ${field} » : ${latexError(cause)}`);
+        return null;
+      }
+    };
+    const enonceHtml = render('enonce', raw.enonce);
+    const explicationHtml = render('explication', raw.explication);
+    const answers = isQcm
+      ? choices.map((choice, position) => ({
+          texte: choice.texte,
+          correct: choice.correct,
+          ...(isFilled(choice.error_type) ? { error_type: choice.error_type.trim() } : {}),
+          html: render(`choices[${position}]`, choice.texte),
+        }))
+      : [{ texte: raw.reponse, correct: true, html: render('reponse', raw.reponse) }];
+
+    if (failed) return;
+    valid.push({
+      id,
+      chapter_id: raw.chapter,
+      type: raw.type,
+      enonce: raw.enonce,
+      ...(enonceHtml ? { enonceHtml } : {}),
+      choices: answers.map(({ html, ...choice }) => (html ? { ...choice, html } : choice)),
+      explication: raw.explication,
+      ...(explicationHtml ? { explicationHtml } : {}),
+      difficulte: raw.difficulte,
+      statut: raw.verified ? 'valide' : 'a_valider',
+      source: raw.source.trim(),
+      licence: raw.licence.trim(),
+      verified: raw.verified,
+      verifiedBy: raw.verified ? raw.verified_by.trim() : null,
+      verifiedAt: raw.verified ? raw.verified_at : null,
+    });
+  });
+  return valid;
+}
+
+/**
+ * Checks every entry. Returns { problems, items, questions }: problems are { level: 'error' |
+ * 'warning', file, message, id? } in French; items (fiches, animations) and questions are the
+ * entries with no error, ready for the index.
  */
 function validate(entries, chapters) {
   const problems = [];
   const items = [];
+  const questions = [];
   const seen = new Map();
+  const seenIds = new Map();
 
   for (const entry of entries) {
     const errors = [];
@@ -510,8 +729,13 @@ function validate(entries, chapters) {
 
     if (entry.kind === 'other') {
       warn(
-        'fichier ignoré : seuls les .md (fiches) et les .html + .meta.json (animations) sont lus',
+        'fichier ignoré : seuls les .md (fiches), les .html + .meta.json (animations) et les .json (questions) sont lus',
       );
+      continue;
+    }
+
+    if (entry.kind === 'questions') {
+      questions.push(...validateQuestions(entry, chapters, seenIds, problems));
       continue;
     }
 
@@ -594,7 +818,7 @@ function validate(entries, chapters) {
       try {
         html = renderFiche(entry.body);
       } catch (cause) {
-        error(`formule LaTeX invalide : ${String(cause.message).replace(/^KaTeX parse error: /, '')}`);
+        error(`formule LaTeX invalide : ${latexError(cause)}`);
       }
     }
 
@@ -631,15 +855,30 @@ function validate(entries, chapters) {
     }
   }
 
-  return { problems, items };
+  return { problems, items, questions };
 }
 
-/** Reads and checks content/: the catalogue first, then every item against it. */
+/** Reads and checks content/: the catalogue first, then every item and question against it. */
 function check(root = ROOT) {
   const { catalog, problems: catalogProblems } = readCatalog(root);
   const chapters = catalog.chapters.map((chapter) => chapter.id);
-  const { problems, items } = validate(loadEntries(root), chapters);
-  return { problems: [...catalogProblems, ...problems], items, catalog };
+  const { problems, items, questions } = validate(loadEntries(root), chapters);
+  // Questions in programme order (matière, then chapter), as a new user will meet them.
+  const rank = new Map(
+    catalog.chapters
+      .map((chapter) => ({
+        id: chapter.id,
+        matiere: catalog.matieres.findIndex((matiere) => matiere.id === chapter.matiere),
+        order: chapter.order,
+      }))
+      .sort((a, b) => a.matiere - b.matiere || a.order - b.order)
+      .map((chapter, index) => [chapter.id, index]),
+  );
+  const ordered = questions
+    .map((question, index) => ({ question, index }))
+    .sort((a, b) => rank.get(a.question.chapter_id) - rank.get(b.question.chapter_id) || a.index - b.index)
+    .map(({ question }) => question);
+  return { problems: [...catalogProblems, ...problems], items, questions: ordered, catalog };
 }
 
 // ------------------------------------------------------------------------------------------
@@ -654,7 +893,7 @@ function itemsForBuild(items, { production }) {
   return production ? items.filter((item) => item.verified) : items;
 }
 
-function indexSource(items, katexStyles) {
+function indexSource(items, questions, katexStyles) {
   const entries = items.map((item) => {
     const { page, ...rest } = item;
     void page;
@@ -663,8 +902,12 @@ function indexSource(items, katexStyles) {
   return [
     '// Généré par `npm run content:build` à partir de content/. Ne pas modifier à la main.',
     "import type { LibraryItem, MathFont } from '../lib/library';",
+    "import type { Question } from '../lib/types';",
     '',
     `export const LIBRARY: LibraryItem[] = ${JSON.stringify(entries, null, 2)};`,
+    '',
+    '/** From content/questions/, statements and answers pre-rendered (LaTeX to HTML). */',
+    `export const QUESTIONS: Question[] = ${JSON.stringify(questions, null, 2)};`,
     '',
     '/** KaTeX layout rules (katex.min.css without its @font-face rules). */',
     `export const KATEX_CSS: string = ${JSON.stringify(katexStyles.css)};`,
@@ -680,11 +923,17 @@ function indexSource(items, katexStyles) {
  * says why). Returns { items, problems }.
  */
 function build({ root = ROOT, production = false } = {}) {
-  const { items, problems } = check(root);
+  const { items, questions, problems } = check(root);
   const included = itemsForBuild(items, { production });
+  // verified is per question: in production an unverified question is not even in the bundle.
+  const includedQuestions = itemsForBuild(questions, { production });
 
   const katexStyles = katexAssets();
-  fs.writeFileSync(path.join(root, INDEX_FILE), indexSource(included, katexStyles));
+  fs.mkdirSync(path.dirname(path.join(root, INDEX_FILE)), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, INDEX_FILE),
+    indexSource(included, includedQuestions, katexStyles),
+  );
 
   // KaTeX fonts, served by the app itself (no CDN): fiches keep their maths offline.
   const fontsDir = path.join(root, KATEX_PUBLIC_DIR, 'fonts');
@@ -706,7 +955,7 @@ function build({ root = ROOT, production = false } = {}) {
       );
     }
   }
-  return { items: included, problems };
+  return { items: included, questions: includedQuestions, problems };
 }
 
 // ------------------------------------------------------------------------------------------
@@ -825,6 +1074,7 @@ module.exports = {
   readCatalog,
   readChapters,
   renderFiche,
+  renderText,
   slugify,
   suggestChapter,
   validate,

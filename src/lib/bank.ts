@@ -1,4 +1,7 @@
-// The question bank: what a session, the home and the progression draw from.
+// The question bank: what a session, the home and the progression draw from. The questions are
+// written and checked by hand in content/questions/ (see CONTENT.md); `npm run content:build`
+// turns them into src/data/library.generated.ts, and this module is the only one that reads it.
+import { QUESTIONS } from '../data/library.generated';
 import { allChapters } from './catalog';
 import type { CatalogChapter, Question } from './types';
 
@@ -11,12 +14,37 @@ if (__DEV__) {
     .sampleQuestions;
 }
 
+/** Checked by a person, who signed and dated it. */
+export function isVerifiedQuestion(question: Question): boolean {
+  return question.verified === true && Boolean(question.verifiedBy) && Boolean(question.verifiedAt);
+}
+
 /**
- * Every question this build may serve. Production: verified questions only (none yet: they
- * arrive from content/questions/). Development: the dev sample.
+ * What the app may serve. Production: verified questions only. Development: drafts too, so
+ * they can be tried in a session before being marked as verified (they carry a "Brouillon"
+ * badge).
+ */
+export function servedQuestions(questions: readonly Question[], dev: boolean): Question[] {
+  return questions.filter((question) => dev || isVerifiedQuestion(question));
+}
+
+/**
+ * Every question this build may serve, in programme order. In development, while
+ * content/questions/ is still empty, the dev sample stands in so the revision loop can be tried.
  */
 export function questionBank(dev: boolean = __DEV__): Question[] {
-  return dev ? sampleQuestions : [];
+  const served = servedQuestions(QUESTIONS, dev);
+  return dev && served.length === 0 ? sampleQuestions : served;
+}
+
+/** True when this build has formulas to draw in its questions: the maths fonts are worth loading. */
+export function hasRenderedQuestions(): boolean {
+  return questionBank().some(
+    (question) =>
+      Boolean(question.enonceHtml) ||
+      Boolean(question.explicationHtml) ||
+      question.choices.some((choice) => Boolean(choice.html)),
+  );
 }
 
 export type Bank = {

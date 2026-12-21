@@ -66,7 +66,9 @@ export default function ProgressScreen() {
       </Text>
       <Card style={styles.chapters}>
         {noContent ? (
-          <Text style={styles.note}>Tes chapitres apparaîtront ici avec les premières questions.</Text>
+          <Text style={styles.note}>
+            Tes chapitres apparaîtront ici avec les premières questions.
+          </Text>
         ) : null}
         {progress.mastery.map(({ chapter, percent, mastered, total }) => (
           <View key={chapter.id} style={styles.chapter}>

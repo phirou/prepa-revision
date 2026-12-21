@@ -22,6 +22,10 @@ type Props = {
   onNext: () => void;
 };
 
+function escapeHtml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 /**
  * One question: content scrolls, actions stay anchored at the bottom (one-thumb use).
  * Render it with `key={question.id}` so its local state resets for each question.
@@ -43,6 +47,10 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
   const corrected = isQcm ? selected !== null : revealed;
   const correctChoices = question.choices.filter((c) => c.correct);
   const answerText = correctChoices.map((c) => c.texte).join(' · ');
+  // Rendered at build time when an answer has formulas; plain answers are escaped by hand here.
+  const answerHtml = correctChoices.some((c) => c.html)
+    ? correctChoices.map((c) => c.html ?? escapeHtml(c.texte)).join(' · ')
+    : undefined;
   /** A verified fiche of the question's chapter, to go over the lesson after the correction. */
   const fiche = verifiedItems(question.chapter_id, 'fiche')[0];
 
@@ -86,6 +94,7 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
               <ChoiceButton
                 key={index}
                 label={choice.texte}
+                html={choice.html}
                 state={choiceState(index)}
                 onPress={() => selectChoice(index)}
               />
@@ -97,12 +106,19 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
           <Feedback
             verdict={qcmCorrect ? 'juste' : 'faux'}
             answer={qcmCorrect ? undefined : answerText}
+            answerHtml={answerHtml}
             explication={question.explication}
+            explicationHtml={question.explicationHtml}
           />
         ) : null}
 
         {!isQcm && revealed ? (
-          <Feedback answer={answerText} explication={question.explication} />
+          <Feedback
+            answer={answerText}
+            answerHtml={answerHtml}
+            explication={question.explication}
+            explicationHtml={question.explicationHtml}
+          />
         ) : null}
 
         {corrected && fiche ? (

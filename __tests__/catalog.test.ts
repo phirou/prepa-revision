@@ -22,7 +22,9 @@ describe('content/catalog.json', () => {
     const ids = catalogFile.chapters.map((chapter) => chapter.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const chapter of catalogFile.chapters) {
-      expect(chapter.id).toMatch(/^(mpsi|mp)\.(maths|physique|si|anglais)\.[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(chapter.id).toMatch(
+        /^(mpsi|mp)\.(maths|physique|si|anglais)\.[a-z0-9]+(-[a-z0-9]+)*$/,
+      );
       expect(chapter.id.startsWith(`${chapter.filiere}.${chapter.matiere}.`)).toBe(true);
       expect(chapter.title.trim()).not.toBe('');
     }
@@ -44,7 +46,13 @@ describe('content/catalog.json', () => {
   test('a broken catalogue is reported, in French, with what is wrong', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'catalog-'));
     fs.mkdirSync(path.join(root, 'content'));
-    const chapter = { id: 'mpsi.maths.suites', filiere: 'mpsi', matiere: 'maths', title: 'Suites', order: 1 };
+    const chapter = {
+      id: 'mpsi.maths.suites',
+      filiere: 'mpsi',
+      matiere: 'maths',
+      title: 'Suites',
+      order: 1,
+    };
     fs.writeFileSync(
       path.join(root, 'content/catalog.json'),
       JSON.stringify({
@@ -63,14 +71,16 @@ describe('content/catalog.json', () => {
     fs.rmSync(root, { recursive: true, force: true });
 
     const messages = (problems as Problem[]).map((problem) => problem.message).join('\n');
-    expect(catalog.chapters.map((entry: { id: string }) => entry.id)).toEqual(['mpsi.maths.suites']);
+    expect(catalog.chapters.map((entry: { id: string }) => entry.id)).toEqual([
+      'mpsi.maths.suites',
+    ]);
     expect(messages).toContain('chapitre « mpsi.maths.suites » : identifiant écrit deux fois');
     expect(messages).toContain('chapitre « Suites réelles » : l’identifiant doit être de la forme');
     expect(messages).toContain('chapitre « mp.maths.reduction » : filière « mp » inconnue');
     expect(messages).toContain('chapitre « mpsi.maths.limites » : « title » manquant ou vide');
-    expect((problems as Problem[]).every((problem) => problem.file === 'content/catalog.json')).toBe(
-      true,
-    );
+    expect(
+      (problems as Problem[]).every((problem) => problem.file === 'content/catalog.json'),
+    ).toBe(true);
   });
 });
 

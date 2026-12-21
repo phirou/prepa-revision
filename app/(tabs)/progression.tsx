@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Card } from '../../src/components/Card';
-import { COMING_SOON_BODY, COMING_SOON_TITLE } from '../../src/components/ComingSoon';
+import { emptyMessage } from '../../src/components/ComingSoon';
 import { EmptyState } from '../../src/components/EmptyState';
 import { LevelMeter } from '../../src/components/LevelMeter';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
@@ -11,7 +11,10 @@ import { ProgressBar } from '../../src/components/ProgressBar';
 import { Screen } from '../../src/components/Screen';
 import { Stamp } from '../../src/components/Stamp';
 import { StreakChip } from '../../src/components/StreakChip';
+import { matiereLabel } from '../../src/lib/catalog';
+import { useOnboarding } from '../../src/lib/onboarding';
 import type { Badge, BadgeId } from '../../src/lib/progress';
+import { useBank } from '../../src/lib/useBank';
 import { useProgress } from '../../src/lib/useProgress';
 import { createStyles, minTouch, radius, spacing, text } from '../../src/theme';
 
@@ -23,6 +26,8 @@ function days(count: number): string {
 export default function ProgressScreen() {
   const styles = useStyles();
   const progress = useProgress();
+  const bank = useBank();
+  const { parcours } = useOnboarding();
   const [openBadge, setOpenBadge] = useState<BadgeId | null>(null);
 
   // Nothing is drawn until the saved progress is read, so a returning user never sees zeros.
@@ -37,12 +42,19 @@ export default function ProgressScreen() {
   const isNew = progress.totals.answers === 0;
   // No question to serve yet (nothing verified): nothing to revise, no chapter to show.
   const noContent = progress.mastery.length === 0;
+  const nothing = emptyMessage(bank.elsewhere);
   const detail = progress.badges.find((badge) => badge.id === openBadge);
+  // One section per matière the user chose, with the chapters that have questions.
+  const matiereOf = new Map(bank.chapters.map((chapter) => [chapter.id, chapter.matiere]));
+  const sections = parcours.matieres.map((matiere) => ({
+    matiere,
+    rows: progress.mastery.filter(({ chapter }) => matiereOf.get(chapter.id) === matiere),
+  }));
 
   return (
     <Screen title="Progression" back={false}>
       {isNew && noContent ? (
-        <EmptyState title={COMING_SOON_TITLE} body={COMING_SOON_BODY} />
+        <EmptyState title={nothing.title} body={nothing.body} />
       ) : isNew ? (
         <EmptyState
           title="Ta progression commence ici"
@@ -64,29 +76,36 @@ export default function ProgressScreen() {
       <Text style={styles.section} accessibilityRole="header">
         Maîtrise par chapitre
       </Text>
-      <Card style={styles.chapters}>
-        {noContent ? (
-          <Text style={styles.note}>
-            Tes chapitres apparaîtront ici avec les premières questions.
+      {sections.map(({ matiere, rows }) => (
+        <View key={matiere} style={styles.matiere}>
+          <Text style={styles.matiereName} accessibilityRole="header">
+            {matiereLabel(matiere)}
           </Text>
-        ) : null}
-        {progress.mastery.map(({ chapter, percent, mastered, total }) => (
-          <View key={chapter.id} style={styles.chapter}>
-            <View style={styles.chapterRow}>
-              <Text style={styles.chapterName}>{chapter.nom}</Text>
-              <Text style={styles.percent}>{percent} %</Text>
-            </View>
-            <ProgressBar
-              tone="success"
-              value={percent / 100}
-              label={`${chapter.nom} : ${mastered} sur ${total} questions maîtrisées`}
-            />
-          </View>
-        ))}
-        <Text style={styles.note}>
-          Une question est maîtrisée après plusieurs bonnes réponses espacées dans le temps.
-        </Text>
-      </Card>
+          <Card style={styles.chapters}>
+            {rows.length === 0 ? (
+              <Text style={styles.note}>
+                Les chapitres apparaîtront ici avec les premières questions.
+              </Text>
+            ) : null}
+            {rows.map(({ chapter, percent, mastered, total }) => (
+              <View key={chapter.id} style={styles.chapter}>
+                <View style={styles.chapterRow}>
+                  <Text style={styles.chapterName}>{chapter.nom}</Text>
+                  <Text style={styles.percent}>{percent} %</Text>
+                </View>
+                <ProgressBar
+                  tone="success"
+                  value={percent / 100}
+                  label={`${chapter.nom} : ${mastered} sur ${total} questions maîtrisées`}
+                />
+              </View>
+            ))}
+          </Card>
+        </View>
+      ))}
+      <Text style={styles.note}>
+        Une question est maîtrisée après plusieurs bonnes réponses espacées dans le temps.
+      </Text>
 
       <Text style={styles.section} accessibilityRole="header">
         Badges
@@ -151,6 +170,8 @@ const useStyles = createStyles(({ colors }) => ({
   },
   best: { ...text.caption, fontSize: 15, color: colors.muted },
   section: { ...text.heading, color: colors.text, marginTop: spacing.md },
+  matiere: { gap: spacing.sm },
+  matiereName: { ...text.bodyStrong, color: colors.muted },
   chapters: { gap: spacing.md },
   chapter: { gap: spacing.sm },
   chapterRow: {

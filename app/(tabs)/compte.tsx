@@ -76,7 +76,8 @@ export default function CompteScreen() {
         <ParcoursPicker value={onboarding.parcours} onChange={(next) => void setParcours(next)} />
       </Card>
       <Text style={styles.note}>
-        L’apparence et le parcours restent sur cet appareil. Ils ne sont pas liés à ton compte.
+        L’apparence, la filière et les matières restent sur cet appareil. Ils ne sont pas liés à ton
+        compte.
       </Text>
 
       {__DEV__ ? (

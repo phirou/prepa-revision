@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { Card } from '../../src/components/Card';
-import { COMING_SOON_BODY, COMING_SOON_TITLE } from '../../src/components/ComingSoon';
+import { ELSEWHERE_LINK, emptyMessage } from '../../src/components/ComingSoon';
 import { LevelMeter } from '../../src/components/LevelMeter';
 import { LibraryCard } from '../../src/components/LibraryCard';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
@@ -12,13 +13,14 @@ import { APP_NAME } from '../../src/lib/appConfig';
 import { useAuth } from '../../src/lib/auth';
 import type { Bank } from '../../src/lib/bank';
 import { currentChapterId, verifiedItems, type LibraryItem } from '../../src/lib/library';
+import { noticeShown, parcoursLabel, useOnboarding } from '../../src/lib/onboarding';
 import { useReviews } from '../../src/lib/reviewStore';
 import { countDue, type ReviewStates } from '../../src/lib/scheduler';
 import { useBank } from '../../src/lib/useBank';
 import { useInsets } from '../../src/lib/useInsets';
 import { useNow } from '../../src/lib/useNow';
 import { useProgress } from '../../src/lib/useProgress';
-import { createStyles, maxContentWidth, spacing, text } from '../../src/theme';
+import { createStyles, maxContentWidth, radius, spacing, text } from '../../src/theme';
 
 function dueLabel(count: number): string {
   return `${count} question${count > 1 ? 's' : ''} à revoir aujourd'hui`;
@@ -42,9 +44,17 @@ export default function HomeScreen() {
   const auth = useAuth();
   const progress = useProgress();
   const bank = useBank();
+  const onboarding = useOnboarding();
   const ready = loaded && bank.loaded;
-  // No question to serve yet (nothing verified): said plainly, and no session to start.
+  // No question to serve yet (nothing verified, or none in the chosen matières): said plainly,
+  // and no session to start.
   const empty = ready && bank.questions.length === 0;
+  const nothing = emptyMessage(bank.elsewhere);
+
+  // Shown once to someone who was already here before matières could be chosen.
+  useEffect(() => {
+    if (onboarding.notice) void noticeShown();
+  }, [onboarding.notice]);
   const due = ready && !empty ? countDue(bank.questions, states, now) : null;
   // Nothing to revise today: the empty middle offers something to read instead.
   const reading = due === 0 ? toRead(bank, states, now) : [];
@@ -55,9 +65,23 @@ export default function HomeScreen() {
         <Text style={styles.appName}>{APP_NAME}</Text>
         {/* Empty until the saved progress is read, so a wrong "0" never flashes. */}
         <Text style={styles.due} accessibilityRole="header">
-          {empty ? COMING_SOON_TITLE : due === null ? '' : dueLabel(due)}
+          {empty ? nothing.title : due === null ? '' : dueLabel(due)}
         </Text>
-        {empty ? <Text style={styles.soon}>{COMING_SOON_BODY}</Text> : null}
+        {empty ? <Text style={styles.soon}>{nothing.body}</Text> : null}
+        {empty && bank.elsewhere ? (
+          <View style={styles.link}>
+            <TextLink label={ELSEWHERE_LINK} onPress={() => router.push('/compte')} />
+          </View>
+        ) : null}
+        {onboarding.notice ? (
+          <View style={styles.notice}>
+            <Text style={styles.noticeText}>
+              Nouveau : tu peux choisir ta filière (MPSI ou MP) et tes matières. Pour l’instant, tu
+              révises {parcoursLabel(onboarding.parcours)}.
+            </Text>
+            <TextLink label="Changer dans Compte" onPress={() => router.push('/compte')} />
+          </View>
+        ) : null}
         {progress.loaded ? (
           <>
             <StreakChip streaks={progress.streaks} />
@@ -103,6 +127,16 @@ const useStyles = createStyles(({ colors }) => ({
   appName: { ...text.captionStrong, fontSize: 15, color: colors.accent },
   due: { ...text.display, minHeight: 80, color: colors.text, marginBottom: spacing.sm },
   soon: { ...text.body, color: colors.muted, marginTop: -spacing.sm },
+  link: { alignSelf: 'flex-start', marginTop: -spacing.sm },
+  // A quiet note in the margin, in ink: not a result, so neither green nor red.
+  notice: {
+    gap: spacing.xs,
+    padding: spacing.md,
+    paddingBottom: spacing.xs,
+    borderRadius: radius.md,
+    backgroundColor: colors.accentSoft,
+  },
+  noticeText: { ...text.body, fontSize: 16, lineHeight: 23, color: colors.text },
   reading: { gap: spacing.sm + 2, marginTop: spacing.sm },
   readingTitle: { ...text.heading, color: colors.text },
   actions: { gap: spacing.xs, padding: spacing.md, paddingBottom: spacing.md },

@@ -18,8 +18,13 @@ export default function SessionScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       {!bank.loaded ? null : bank.questions.length === 0 ? (
-        // No question to serve (nothing verified yet): never an empty session.
-        <ComingSoon onExit={goHome} />
+        // No question to serve (nothing verified yet, or none in the user's matières): never an
+        // empty session.
+        <ComingSoon
+          onExit={goHome}
+          elsewhere={bank.elsewhere}
+          onChangeCourse={() => router.replace('/compte')}
+        />
       ) : (
         <ScheduledSession
           bank={bank.questions}

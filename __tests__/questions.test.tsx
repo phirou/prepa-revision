@@ -233,6 +233,29 @@ describe('content:check on questions', () => {
     expect(three.problems[0].message).toContain('3 réponses au lieu de 4');
   });
 
+  test('an answer that points at another one by its place: a warning, the app shuffles them', () => {
+    const choices = [
+      ...QCM.choices.slice(0, 3),
+      { texte: 'Les deux réponses précédentes', correct: false },
+    ];
+    const pointing = check({ ...QCM, choices });
+    expect(pointing.questions).toHaveLength(1);
+    expect(pointing.problems).toHaveLength(1);
+    expect(pointing.problems[0]).toMatchObject({ level: 'warning', id: QCM.id });
+    expect(pointing.problems[0].message).toContain('« réponses précédentes »');
+    expect(pointing.problems[0].message).toContain('les réponses sont mélangées');
+
+    const above = [
+      ...QCM.choices.slice(0, 3),
+      { texte: 'Aucune des réponses ci-dessus', correct: false },
+    ];
+    expect(check({ ...QCM, choices: above }).problems[0].message).toContain('« ci-dessus »');
+    // "None of the three" means the same wherever it lands.
+    const none = [...QCM.choices.slice(0, 3), { texte: 'Aucune des trois', correct: false }];
+    expect(check({ ...QCM, choices: none }).problems).toHaveLength(0);
+    expect(check(QCM).problems).toHaveLength(0);
+  });
+
   test.each([
     [{ difficulte: 0 }, '« difficulte » doit être un entier de 1 (facile) à 5 (difficile)'],
     [{ difficulte: 6 }, '« difficulte » doit être un entier'],

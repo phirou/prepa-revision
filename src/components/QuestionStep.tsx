@@ -5,6 +5,7 @@ import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { verifiedItems } from '../lib/library';
 import { useReducedMotion } from '../lib/motion';
 import type { QuestionResult } from '../lib/session';
+import { shuffled } from '../lib/shuffle';
 import type { Question } from '../lib/types';
 import { createStyles, maxContentWidth, spacing, text } from '../theme';
 import { ChoiceButton, type ChoiceState } from './ChoiceButton';
@@ -40,12 +41,16 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
   const [thanked, setThanked] = useState(false);
   const hideThanks = useCallback(() => setThanked(false), []);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  // The answers are drawn in a new order each time the question comes up (this component is
+  // mounted once per question): where the right answer sits must not be something to learn.
+  // The order then stays put until the next question.
+  const [choices] = useState(() => shuffled(question.choices));
 
   const isQcm = question.type === 'qcm';
   const answered = isQcm ? selected !== null : graded;
   /** The correction (answer + explanation) is on screen: the moment an error can be spotted. */
   const corrected = isQcm ? selected !== null : revealed;
-  const correctChoices = question.choices.filter((c) => c.correct);
+  const correctChoices = choices.filter((c) => c.correct);
   const answerText = correctChoices.map((c) => c.texte).join(' · ');
   // Rendered at build time when an answer has formulas; plain answers are escaped by hand here.
   const answerHtml = correctChoices.some((c) => c.html)
@@ -56,14 +61,14 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
 
   function choiceState(index: number): ChoiceState {
     if (selected === null) return 'idle';
-    if (question.choices[index].correct) return 'correct';
+    if (choices[index].correct) return 'correct';
     return index === selected ? 'wrong' : 'locked';
   }
 
   function selectChoice(index: number) {
     if (selected !== null) return;
     setSelected(index);
-    onResult(question.choices[index].correct ? 'juste' : 'a_revoir');
+    onResult(choices[index].correct ? 'juste' : 'a_revoir');
   }
 
   function grade(result: QuestionResult) {
@@ -71,7 +76,7 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
     onResult(result);
   }
 
-  const qcmCorrect = selected !== null && question.choices[selected].correct;
+  const qcmCorrect = selected !== null && choices[selected].correct;
 
   return (
     <View style={styles.container}>
@@ -90,7 +95,7 @@ export function QuestionStep({ question, isLast, onResult, onNext }: Props) {
 
         {isQcm ? (
           <View style={styles.choices}>
-            {question.choices.map((choice, index) => (
+            {choices.map((choice, index) => (
               <ChoiceButton
                 key={index}
                 label={choice.texte}

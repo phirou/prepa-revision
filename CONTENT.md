@@ -116,6 +116,8 @@ Ce qu’il faut regarder :
 
 - les maths sont justes, et conformes au programme ;
 - il y a bien une seule bonne réponse, et les mauvaises ne sont pas « presque justes » ;
+- aucune réponse ne parle de la place d’une autre (« les deux précédentes », « ci-dessus ») :
+  dans l’app, les réponses sont mélangées ;
 - chaque formule s’affiche bien, en thème clair et en thème sombre, sur une largeur de
   téléphone ;
 - pour une animation : elle marche au doigt, rien ne déborde, elle ne montre rien de faux quand
@@ -254,6 +256,12 @@ réponses et l’explication. Comme c’est du JSON, **chaque `\` s’écrit `\\
 les mêmes polices que les fiches.
 
 Une question en erreur est laissée de côté ; les autres questions du fichier restent.
+
+**L’ordre des réponses ne compte pas.** Dans une session, les réponses d’un QCM sont mélangées
+à chaque fois que la question est posée : la bonne réponse peut être écrite en premier dans le
+fichier, l’élève ne la verra pas toujours à la même place. L’écran Relecture, lui, garde l’ordre
+du fichier. N’écris donc pas « les deux réponses précédentes » ou « aucune des réponses
+ci-dessus » : `content:check` t’avertit, reformule (« aucune des autres réponses »).
 
 Quand une question disparaît ou change d’identifiant, les réponses déjà données par les élèves
 à l’ancienne ne sont pas effacées de leur appareil : elles ne comptent simplement plus.

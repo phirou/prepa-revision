@@ -65,6 +65,10 @@ const CHOICE_FIELDS = ['texte', 'correct', 'error_type'];
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** A question id: lowercase letters and digits, with dots and dashes inside (mpsi.maths.suites-q01). */
 const QUESTION_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+// The app shuffles the answers of a QCM each time it is asked: an answer that points at
+// another one by its place no longer means anything.
+const POSITIONAL =
+  /ci-dessus|ci-dessous|(?:r[ée]ponse|proposition|affirmation)s? (?:pr[ée]c[ée]dente|suivante)s?|\b(?:the above|above answers?|answers? above|previous answers?)\b/i;
 /** A chapter id: <filière>.<matière>.<slug>, as in mpsi.maths.nombres-complexes. */
 const CHAPTER_ID = /^([a-z0-9]+)\.([a-z0-9]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -656,6 +660,13 @@ function validateQuestions(entry, chapters, seenIds, problems) {
           }
           if (choices.length !== 4) warn(`${choices.length} réponses au lieu de 4`);
           for (const choice of choices) {
+            const place = String(choice.texte).match(POSITIONAL);
+            if (place) {
+              warn(
+                `la réponse « ${choice.texte} » désigne une autre réponse par sa place (« ${place[0]} ») : ` +
+                  'les réponses sont mélangées dans l’app, reformule-la',
+              );
+            }
             for (const key of Object.keys(choice)) {
               if (!CHOICE_FIELDS.includes(key)) warn(`champ « ${key} » inconnu dans une réponse, il est ignoré`);
             }

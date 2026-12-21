@@ -1,13 +1,16 @@
 /*
  * ⚠️ DEV PLACEHOLDERS, like sampleQuestions.ts: the chapters the sample questions belong to.
- * To be replaced, with the questions, by the real validated bank.
+ * Development and tests only: a production build never loads this file (see src/lib/catalog.ts).
+ * The real programme is content/catalog.json.
  */
-import type { Chapter } from '../lib/types';
+import type { CatalogChapter } from '../lib/types';
 
-export const sampleChapters: Chapter[] = [
-  { id: 'dev-mpsi-maths-ensembles', nom: 'Ensembles', ordre: 1 },
-  { id: 'dev-mpsi-maths-sommes', nom: 'Sommes', ordre: 2 },
-  { id: 'dev-mpsi-maths-complexes', nom: 'Nombres complexes', ordre: 3 },
-  { id: 'dev-mpsi-maths-limites', nom: 'Limites', ordre: 4 },
-  { id: 'dev-mpsi-maths-derivation', nom: 'Dérivation', ordre: 5 },
+const DEV = { filiere: 'mpsi', matiere: 'maths' } as const;
+
+export const sampleChapters: CatalogChapter[] = [
+  { id: 'dev-mpsi-maths-ensembles', nom: 'Ensembles', ordre: 1, ...DEV },
+  { id: 'dev-mpsi-maths-sommes', nom: 'Sommes', ordre: 2, ...DEV },
+  { id: 'dev-mpsi-maths-complexes', nom: 'Nombres complexes', ordre: 3, ...DEV },
+  { id: 'dev-mpsi-maths-limites', nom: 'Limites', ordre: 4, ...DEV },
+  { id: 'dev-mpsi-maths-derivation', nom: 'Dérivation', ordre: 5, ...DEV },
 ];

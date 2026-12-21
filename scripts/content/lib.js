@@ -1,6 +1,7 @@
-// The library content pipeline: read content/, check it, turn it into what the app imports.
+// The content pipeline: read content/, check it, turn it into what the app imports.
 // Plain Node (CommonJS), no build step of its own. Used by cli.js and by the Jest tests.
 //
+//   content/catalog.json                    the filières, the matières and every chapter
 //   content/fiches/<slug>.md                Markdown + LaTeX, with a front-matter header
 //   content/animations/<slug>.html          an HTML page (made with Claude, for example)
 //   content/animations/<slug>.meta.json     the same header fields, as JSON
@@ -18,7 +19,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 
 const FICHES_DIR = path.join('content', 'fiches');
 const ANIMATIONS_DIR = path.join('content', 'animations');
-const CHAPTERS_FILE = path.join('src', 'data', 'sampleChapters.ts');
+const CATALOG_FILE = path.join('content', 'catalog.json');
 const INDEX_FILE = path.join('src', 'data', 'library.generated.ts');
 const PUBLIC_DIR = path.join('public', 'content');
 const KATEX_PUBLIC_DIR = path.join('public', 'katex');
@@ -43,6 +44,8 @@ const FIELDS = [
 const ANIMATION_FIELDS = [...FIELDS, 'aspect'];
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** A chapter id: <filière>.<matière>.<slug>, as in mpsi.maths.nombres-complexes. */
+const CHAPTER_ID = /^([a-z0-9]+)\.([a-z0-9]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ASPECT = /^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/;
 
@@ -287,10 +290,120 @@ function parseAspect(value) {
 // Reading content/
 // ------------------------------------------------------------------------------------------
 
-/** The chapters an item can belong to: the ids in src/data/sampleChapters.ts. */
+/**
+ * content/catalog.json, checked. Returns { catalog, problems }: the catalog holds only what is
+ * valid (filières, matières, chapters); the problems say what is wrong with the rest.
+ */
+function readCatalog(root = ROOT) {
+  const file = CATALOG_FILE;
+  const problems = [];
+  const error = (message) => problems.push({ level: 'error', file, message });
+  const catalog = { filieres: [], matieres: [], chapters: [] };
+
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  } catch (cause) {
+    error(
+      cause.code === 'ENOENT'
+        ? 'fichier manquant : il liste les filières, les matières et les chapitres'
+        : `JSON invalide (${cause.message})`,
+    );
+    return { catalog, problems };
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    error('le fichier doit contenir un objet { filieres, matieres, chapters }');
+    return { catalog, problems };
+  }
+
+  for (const key of ['filieres', 'matieres']) {
+    const seen = new Set();
+    for (const entry of Array.isArray(data[key]) ? data[key] : []) {
+      if (!entry || !isFilled(entry.id) || !isFilled(entry.label) || !/^[a-z0-9]+$/.test(entry.id)) {
+        error(`${key} : chaque entrée doit être de la forme { "id": "maths", "label": "Maths" }`);
+      } else if (seen.has(entry.id)) {
+        error(`${key} : « ${entry.id} » est écrit deux fois`);
+      } else {
+        seen.add(entry.id);
+        catalog[key].push({ id: entry.id, label: entry.label.trim() });
+      }
+    }
+    if (catalog[key].length === 0) error(`« ${key} » est vide ou manquant`);
+  }
+
+  const filieres = catalog.filieres.map((filiere) => filiere.id);
+  const matieres = catalog.matieres.map((matiere) => matiere.id);
+  const seen = new Set();
+  for (const chapter of Array.isArray(data.chapters) ? data.chapters : []) {
+    const id = chapter && typeof chapter.id === 'string' ? chapter.id : '';
+    const parts = CHAPTER_ID.exec(id);
+    if (!parts) {
+      error(
+        `chapitre « ${id} » : l’identifiant doit être de la forme filière.matière.nom-du-chapitre (ex. mpsi.maths.nombres-complexes)`,
+      );
+      continue;
+    }
+    const before = problems.length;
+    if (seen.has(id)) error(`chapitre « ${id} » : identifiant écrit deux fois`);
+    if (chapter.filiere !== parts[1] || chapter.matiere !== parts[2]) {
+      error(
+        `chapitre « ${id} » : « filiere » et « matiere » doivent reprendre le début de l’identifiant (${parts[1]}, ${parts[2]})`,
+      );
+    }
+    if (!filieres.includes(parts[1])) {
+      error(`chapitre « ${id} » : filière « ${parts[1]} » inconnue (${filieres.join(', ')})`);
+    }
+    if (!matieres.includes(parts[2])) {
+      error(`chapitre « ${id} » : matière « ${parts[2]} » inconnue (${matieres.join(', ')})`);
+    }
+    if (!isFilled(chapter.title)) error(`chapitre « ${id} » : « title » manquant ou vide`);
+    if (!Number.isInteger(chapter.order) || chapter.order < 1) {
+      error(`chapitre « ${id} » : « order » doit être un entier à partir de 1`);
+    }
+    seen.add(id);
+    if (problems.length === before) {
+      catalog.chapters.push({
+        id,
+        filiere: parts[1],
+        matiere: parts[2],
+        title: chapter.title.trim(),
+        order: chapter.order,
+      });
+    }
+  }
+  if (catalog.chapters.length === 0) error('« chapters » est vide ou manquant');
+  return { catalog, problems };
+}
+
+/** The chapters an item can belong to: the ids of content/catalog.json. */
 function readChapters(root = ROOT) {
-  const source = fs.readFileSync(path.join(root, CHAPTERS_FILE), 'utf8');
-  return [...source.matchAll(/\bid:\s*'([^']+)'/g)].map((match) => match[1]);
+  return readCatalog(root).catalog.chapters.map((chapter) => chapter.id);
+}
+
+/**
+ * The chapter someone probably meant: the same matière and name under another filière
+ * (mp.maths.series-numeriques for mpsi.maths.series-numeriques). Only ever suggested, never
+ * applied: the id in the file is the one that counts.
+ */
+function suggestChapter(id, chapters) {
+  const parts = CHAPTER_ID.exec(id);
+  if (!parts) return null;
+  const tail = `.${parts[2]}.${parts[3]}`;
+  const twins = chapters.filter((known) => known !== id && CHAPTER_ID.test(known) && known.endsWith(tail));
+  return twins.length === 1 ? twins[0] : null;
+}
+
+function unknownChapterMessage(id, chapters) {
+  const guess = suggestChapter(id, chapters);
+  if (guess) {
+    return `chapitre « ${id} » inconnu. Tu voulais dire « ${guess} » ? Corrige l’identifiant dans le fichier (rien n’est deviné à ta place)`;
+  }
+  const parts = CHAPTER_ID.exec(id);
+  const near = parts ? chapters.filter((known) => known.startsWith(`${parts[1]}.${parts[2]}.`)) : [];
+  const listed = near.length > 0 ? near : chapters.length <= 12 ? chapters : [];
+  return listed.length > 0
+    ? `chapitre « ${id} » inconnu. Chapitres possibles : ${listed.join(', ')}`
+    : `chapitre « ${id} » inconnu : les chapitres sont listés dans ${CATALOG_FILE}`;
 }
 
 function listFiles(dir) {
@@ -441,10 +554,7 @@ function validate(entries, chapters) {
       }
 
       if (isFilled(data.chapter) && !chapters.includes(data.chapter)) {
-        error(
-          `chapitre « ${data.chapter} » inconnu. Chapitres possibles : ${chapters.join(', ')}`,
-          fileOfData,
-        );
+        error(unknownChapterMessage(data.chapter, chapters), fileOfData);
       }
 
       const licence = checkLicence(data.licence);
@@ -524,9 +634,12 @@ function validate(entries, chapters) {
   return { problems, items };
 }
 
-/** Reads and checks content/. */
+/** Reads and checks content/: the catalogue first, then every item against it. */
 function check(root = ROOT) {
-  return validate(loadEntries(root), readChapters(root));
+  const { catalog, problems: catalogProblems } = readCatalog(root);
+  const chapters = catalog.chapters.map((chapter) => chapter.id);
+  const { problems, items } = validate(loadEntries(root), chapters);
+  return { problems: [...catalogProblems, ...problems], items, catalog };
 }
 
 // ------------------------------------------------------------------------------------------
@@ -614,8 +727,8 @@ function slugify(title) {
 function ficheTemplate(title, chapters) {
   return `---
 title: ${JSON.stringify(title)}
-# Un de : ${chapters.join(', ')}
-chapter: ${chapters[0]}
+# Un identifiant de chapitre de content/catalog.json (ex. mpsi.maths.nombres-complexes)
+chapter: ${chapters[0] ?? ''}
 summary: ""
 source: "Écrit par Léo"
 # own, CC0, CC-BY, CC-BY-SA ou Licence Ouverte (voir CONTENT.md)
@@ -637,7 +750,7 @@ function animationMeta(title, chapters) {
   return `${JSON.stringify(
     {
       title,
-      chapter: chapters[0],
+      chapter: chapters[0] ?? '',
       summary: '',
       source: 'Faite avec Claude par Léo',
       licence: 'own',
@@ -709,9 +822,11 @@ module.exports = {
   loadEntries,
   needsAttribution,
   parseFrontMatter,
+  readCatalog,
   readChapters,
   renderFiche,
   slugify,
+  suggestChapter,
   validate,
   withSecurityPolicy,
 };

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { Card } from '../../src/components/Card';
+import { COMING_SOON_BODY, COMING_SOON_TITLE } from '../../src/components/ComingSoon';
 import { EmptyState } from '../../src/components/EmptyState';
 import { LevelMeter } from '../../src/components/LevelMeter';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
@@ -34,11 +35,15 @@ export default function ProgressScreen() {
   }
 
   const isNew = progress.totals.answers === 0;
+  // No question to serve yet (nothing verified): nothing to revise, no chapter to show.
+  const noContent = progress.mastery.length === 0;
   const detail = progress.badges.find((badge) => badge.id === openBadge);
 
   return (
     <Screen title="Progression" back={false}>
-      {isNew ? (
+      {isNew && noContent ? (
+        <EmptyState title={COMING_SOON_TITLE} body={COMING_SOON_BODY} />
+      ) : isNew ? (
         <EmptyState
           title="Ta progression commence ici"
           body="Fais une première session : tu gagnes des XP à chaque réponse, et tes chapitres se remplissent au fil des révisions."
@@ -60,6 +65,9 @@ export default function ProgressScreen() {
         Maîtrise par chapitre
       </Text>
       <Card style={styles.chapters}>
+        {noContent ? (
+          <Text style={styles.note}>Tes chapitres apparaîtront ici avec les premières questions.</Text>
+        ) : null}
         {progress.mastery.map(({ chapter, percent, mastered, total }) => (
           <View key={chapter.id} style={styles.chapter}>
             <View style={styles.chapterRow}>

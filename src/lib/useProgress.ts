@@ -1,10 +1,9 @@
 import { useMemo } from 'react';
 
-import { sampleChapters } from '../data/sampleChapters';
-import { sampleQuestions } from '../data/sampleQuestions';
 import { useActivity } from './activityStore';
 import { computeProgress, type Progress } from './progress';
 import { useReviews } from './reviewStore';
+import { useBank } from './useBank';
 import { useNow } from './useNow';
 
 /**
@@ -14,18 +13,20 @@ import { useNow } from './useNow';
 export function useProgress(): Progress & { loaded: boolean } {
   const activity = useActivity();
   const reviews = useReviews();
+  const bank = useBank();
   const now = useNow();
   const progress = useMemo(
     () =>
       computeProgress({
         log: activity.log,
         states: reviews.states,
-        // DEV placeholders until the validated bank exists (see src/data).
-        chapters: sampleChapters,
-        questions: sampleQuestions,
+        // Mastery is counted on the questions the app serves: a saved review of a question that
+        // no longer exists is kept on the device, but counts for nothing.
+        chapters: bank.chapters,
+        questions: bank.questions,
         now,
       }),
-    [activity.log, reviews.states, now],
+    [activity.log, reviews.states, bank.chapters, bank.questions, now],
   );
-  return { ...progress, loaded: activity.loaded && reviews.loaded };
+  return { ...progress, loaded: activity.loaded && reviews.loaded && bank.loaded };
 }

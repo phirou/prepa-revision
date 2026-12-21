@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ComingSoon } from '../src/components/ComingSoon';
 import { ScheduledSession } from '../src/components/ScheduledSession';
-import { sampleQuestions } from '../src/data/sampleQuestions';
+import { useBank } from '../src/lib/useBank';
 import { createStyles } from '../src/theme';
 
 function goHome() {
@@ -13,14 +14,19 @@ function goHome() {
 
 export default function SessionScreen() {
   const styles = useStyles();
+  const bank = useBank();
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {/* DEV placeholders (statut "a_valider") until the validated bank exists. */}
-      <ScheduledSession
-        bank={sampleQuestions}
-        onExit={goHome}
-        onCreateAccount={() => router.push('/compte')}
-      />
+      {!bank.loaded ? null : bank.questions.length === 0 ? (
+        // No question to serve (nothing verified yet): never an empty session.
+        <ComingSoon onExit={goHome} />
+      ) : (
+        <ScheduledSession
+          bank={bank.questions}
+          onExit={goHome}
+          onCreateAccount={() => router.push('/compte')}
+        />
+      )}
     </SafeAreaView>
   );
 }

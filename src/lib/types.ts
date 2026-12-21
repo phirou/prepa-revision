@@ -8,6 +8,13 @@ export type Chapter = {
   ordre: number;
 };
 
+/** The filières and matières of content/catalog.json. */
+export type Filiere = 'mpsi' | 'mp';
+export type Matiere = 'maths' | 'physique' | 'si' | 'anglais';
+
+/** A chapter of the programme: it belongs to one filière and one matière. */
+export type CatalogChapter = Chapter & { filiere: Filiere; matiere: Matiere };
+
 export type QuestionType = 'qcm' | 'cours';
 
 export type QuestionStatut = 'a_valider' | 'valide' | 'signale';

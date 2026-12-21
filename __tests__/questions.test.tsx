@@ -393,7 +393,7 @@ describe('a session on content questions', () => {
     const view = await render(<ScheduledSession bank={[draft]} onExit={jest.fn()} />);
     expect(await screen.findByText('Quel est le module de 1 + i ?')).toBeOnTheScreen();
     expect(screen.getByText('Brouillon')).toBeOnTheScreen();
-    view.unmount();
+    await view.unmount();
 
     resetReviewStore();
     await render(<ScheduledSession bank={[contentQuestion()]} onExit={jest.fn()} />);
@@ -423,7 +423,7 @@ describe('a session on content questions', () => {
     );
     const home = await render(<HomeScreen />);
     expect(await screen.findByText("1 question à revoir aujourd'hui")).toBeOnTheScreen();
-    home.unmount();
+    await home.unmount();
 
     await render(<SessionScreen />);
     expect(await screen.findByText('Question 1 / 2')).toBeOnTheScreen();

@@ -17,10 +17,13 @@ type Props = {
   children: ReactNode;
   /** A screen reached from another one gets a back link; a tab does not. */
   back?: boolean;
+  /** When "back" is a step inside the screen rather than the previous screen. */
+  backLabel?: string;
+  onBack?: () => void;
 };
 
 /** A screen made of a title and scrollable content (account, privacy, progression…). */
-export function Screen({ title, children, back = true }: Props) {
+export function Screen({ title, children, back = true, backLabel, onBack }: Props) {
   const styles = useStyles();
   const insets = useInsets();
   return (
@@ -31,7 +34,7 @@ export function Screen({ title, children, back = true }: Props) {
       >
         {back ? (
           <View style={styles.back}>
-            <TextLink label="‹ Retour" onPress={goBackOrHome} />
+            <TextLink label={backLabel ?? '‹ Retour'} onPress={onBack ?? goBackOrHome} />
           </View>
         ) : null}
         <Text style={styles.title} accessibilityRole="header">

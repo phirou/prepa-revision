@@ -94,7 +94,11 @@ export default function LibraryScreen() {
                 label="Matière"
                 options={matieres.map((entry) => ({ value: entry.id, label: entry.label }))}
                 value={matiere?.id ?? null}
-                onChange={setMatiereChoice}
+                onChange={(next) => {
+                  setMatiereChoice(next);
+                  // Another matière: its chapters, all of them to start with.
+                  setFilter(ALL);
+                }}
               />
             </ScrollView>
           ) : null}

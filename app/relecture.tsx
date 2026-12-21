@@ -8,7 +8,6 @@ import { EmptyState } from '../src/components/EmptyState';
 import { LibraryCard } from '../src/components/LibraryCard';
 import { MathText } from '../src/components/MathText';
 import { Screen } from '../src/components/Screen';
-import { TextLink } from '../src/components/TextLink';
 import { MATIERES } from '../src/lib/catalog';
 import {
   reviewChapters,
@@ -91,10 +90,7 @@ function ChapterReview({ entry, onClose }: ChapterProps) {
   const styles = useStyles();
   const { chapter, questions, items, verifiedQuestions } = entry;
   return (
-    <Screen title={chapter.nom} back={false}>
-      <View style={styles.back}>
-        <TextLink label="‹ Tous les chapitres" onPress={onClose} />
-      </View>
+    <Screen title={chapter.nom} backLabel="‹ Tous les chapitres" onBack={onClose}>
       <Text style={styles.id} selectable>
         {chapter.id}
       </Text>
@@ -223,7 +219,6 @@ const useStyles = createStyles(({ colors }) => ({
   note: { ...text.caption, color: colors.muted },
   group: { gap: spacing.sm, marginTop: spacing.sm },
   section: { ...text.heading, color: colors.text },
-  back: { alignSelf: 'flex-start', marginTop: -spacing.md, marginBottom: -spacing.sm },
   id: { fontFamily: MONO, fontSize: 13, lineHeight: 19, color: colors.muted },
 
   row: {

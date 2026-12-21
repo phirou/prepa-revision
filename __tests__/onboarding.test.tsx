@@ -233,7 +233,7 @@ describe('someone who was onboarded before matières could be chosen', () => {
     await waitFor(async () =>
       expect(await saved()).toEqual({ done: true, parcours: DEFAULT_PARCOURS }),
     );
-    home.unmount();
+    await home.unmount();
 
     resetOnboardingStore(); // the next launch
     await render(<HomeScreen />);

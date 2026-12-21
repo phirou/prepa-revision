@@ -150,12 +150,12 @@ describe('the home and a session follow the course', () => {
     await completeOnboarding(course('mpsi', 'maths'));
     const home = await render(<HomeScreen />);
     expect(await screen.findByText("1 question à revoir aujourd'hui")).toBeOnTheScreen();
-    home.unmount();
+    await home.unmount();
 
     await completeOnboarding(course('mpsi', 'maths', 'physique'));
     const both = await render(<HomeScreen />);
     expect(await screen.findByText("2 questions à revoir aujourd'hui")).toBeOnTheScreen();
-    both.unmount();
+    await both.unmount();
 
     // MP: the MP chapter counts too.
     await completeOnboarding(course('mp', 'maths', 'physique'));
@@ -181,7 +181,7 @@ describe('the home and a session follow the course', () => {
     expect(screen.queryByRole('button', { name: 'Réviser' })).not.toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('link', { name: 'Changer mes matières' }));
     expect(mockPush).toHaveBeenLastCalledWith('/compte');
-    home.unmount();
+    await home.unmount();
 
     await render(<SessionScreen />);
     expect(await screen.findByText('Pas encore de questions dans tes matières')).toBeOnTheScreen();

@@ -293,6 +293,26 @@ function externalHosts(html) {
   return [...hosts];
 }
 
+/**
+ * What an animation must not use: it runs in a closed frame (sandbox="allow-scripts" only), where
+ * these either throw or do nothing. Each is [pattern, what to say].
+ */
+const SANDBOX_RULES = [
+  [/\b(?:localStorage|sessionStorage)\b/, 'localStorage / sessionStorage (la page plante dans le cadre fermé)'],
+  [/\bdocument\.cookie\b/, 'document.cookie (les cookies sont interdits)'],
+  [/\bindexedDB\b/, 'indexedDB (interdit dans le cadre fermé)'],
+  [/(?:^|[^\w$.])(?:window\.)?(?:alert|confirm|prompt)\s*\(/, 'alert / confirm / prompt (les boîtes de dialogue sont bloquées)'],
+  [/<form\b/i, 'un formulaire <form> (l’envoi est bloqué : utilise des boutons et des curseurs)'],
+  [/\bwindow\.open\s*\(/, 'window.open (les nouvelles fenêtres sont bloquées)'],
+  [/target\s*=\s*["']?_(?:blank|top|parent)/i, 'un lien target="_blank" ou "_top" (sortir du cadre est bloqué)'],
+  [/\b(?:top|parent)\.location\b/, 'top.location / parent.location (sortir du cadre est bloqué)'],
+];
+
+/** The forbidden things an animation page uses, in French. Comments in the page count too. */
+function sandboxIssues(html) {
+  return SANDBOX_RULES.filter(([pattern]) => pattern.test(html)).map(([, label]) => label);
+}
+
 const CDNS = ALLOWED_HOSTS.map((host) => `https://${host}`).join(' ');
 
 /**
@@ -829,6 +849,9 @@ function validate(entries, chapters) {
           entry.htmlFile,
         );
       }
+      for (const issue of sandboxIssues(entry.html)) {
+        warn(`l’animation utilise ${issue} : à retirer`, entry.htmlFile);
+      }
     }
 
     if (errors.length === 0 && data) {
@@ -1059,6 +1082,13 @@ function createItem(kind, title, root = ROOT) {
 }
 
 module.exports = {
+  ANIMATIONS_DIR,
+  FICHES_DIR,
+  QUESTIONS_DIR,
+  ROOT,
+  isFilled,
+  sandboxIssues,
+  unknownChapterMessage,
   ALLOWED_HOSTS,
   CONTENT_SECURITY_POLICY,
   build,

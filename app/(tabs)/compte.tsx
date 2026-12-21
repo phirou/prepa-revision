@@ -79,6 +79,19 @@ export default function CompteScreen() {
         L’apparence et le parcours restent sur cet appareil. Ils ne sont pas liés à ton compte.
       </Text>
 
+      {__DEV__ ? (
+        <>
+          {/* Development only: Metro removes this block from a production bundle. */}
+          <Text style={styles.section} accessibilityRole="header">
+            Développement
+          </Text>
+          <TextLink label="Relecture des brouillons" onPress={() => router.push('/relecture')} />
+          <Text style={styles.note}>
+            Visible sur ton ordinateur seulement, jamais dans l’app publiée.
+          </Text>
+        </>
+      ) : null}
+
       <TextLink muted label="Confidentialité" onPress={() => router.push('/confidentialite')} />
     </Screen>
   );

@@ -29,6 +29,14 @@ export function servedQuestions(questions: readonly Question[], dev: boolean): Q
 }
 
 /**
+ * Every question of content/questions/ that is in this build, drafts included (a production
+ * build has no draft). For the review screen; a session uses questionBank().
+ */
+export function contentQuestions(): Question[] {
+  return QUESTIONS;
+}
+
+/**
  * Every question this build may serve, in programme order. In development, while
  * content/questions/ is still empty, the dev sample stands in so the revision loop can be tried.
  */

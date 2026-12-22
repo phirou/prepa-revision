@@ -32,7 +32,7 @@ const PROGRESS =
 const ACTIVITY =
   'Pour chaque jour où tu révises : la date, le nombre de réponses et le nombre de bonnes réponses. Tes XP, ton niveau, ta série et tes badges sont calculés à partir de là, ils ne sont pas enregistrés.';
 const DEVICE_ONLY =
-  'Tes réglages (apparence claire ou sombre, filière et matière choisies, accueil déjà vu) restent sur cet appareil, avec ou sans compte.';
+  'Tes réglages (apparence claire ou sombre, filière et matières choisies, accueil déjà vu) restent sur cet appareil, avec ou sans compte.';
 
 export default function PrivacyScreen() {
   return (
@@ -84,7 +84,7 @@ export default function PrivacyScreen() {
       <Section
         title="Ce qui n’est pas collecté"
         lines={[
-          'Pas de nom, pas d’âge. La case « 15 ans ou plus » n’est pas enregistrée. Ta filière n’est pas envoyée.',
+          'Pas de nom, pas d’âge. La case « 15 ans ou plus » n’est pas enregistrée. Ta filière et tes matières ne sont pas envoyées.',
           'Pas de publicité, pas de traceur, pas de mesure d’audience.',
         ]}
       />

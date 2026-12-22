@@ -8,8 +8,9 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { initAuth } from '../src/lib/auth';
+import { hasRenderedQuestions } from '../src/lib/bank';
 import { hasFiches } from '../src/lib/library';
-import { loadMathFonts } from '../src/lib/mathFonts';
+import { loadMathFonts, loadMathStyles } from '../src/lib/mathFonts';
 import { watchReducedMotion } from '../src/lib/motion';
 import { shouldOpenOnboarding, useOnboarding } from '../src/lib/onboarding';
 import { initReports } from '../src/lib/reports';
@@ -36,9 +37,10 @@ export default function RootLayout() {
     initAuth();
     // Sends the error reports left waiting on the device (kept there if there are no keys).
     initReports();
-    // Web: the maths fonts of the fiches, fetched once the app is idle, so a fiche opened later
-    // without network still draws its formulas. Skipped when there is no fiche to read.
-    if (Platform.OS === 'web' && hasFiches()) {
+    // Web: the maths fonts of the fiches and questions, fetched once the app is idle, so that a
+    // formula met later without network is still drawn. Skipped when this build has no formula.
+    if (Platform.OS === 'web' && (hasFiches() || hasRenderedQuestions())) {
+      loadMathStyles();
       const idle = (globalThis as { requestIdleCallback?: (run: () => void) => number })
         .requestIdleCallback;
       if (idle) idle(loadMathFonts);

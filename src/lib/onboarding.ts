@@ -1,44 +1,64 @@
-// First launch: has the welcome been seen, and which course the user follows.
-// Saved on this device only, never sent anywhere: it is not part of the account.
+// First launch: has the welcome been seen, and which course the user follows (a filière and
+// the matières to revise). Saved on this device only, never sent anywhere: it is not part of
+// the account.
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { FILIERES, filiereLabel, matiereLabel, MATIERES } from './catalog';
 import { getJSON, setJSON } from './storage';
+import type { Filiere, Matiere } from './types';
 
 export const ONBOARDING_KEY = 'onboarding.v1';
 
-/** Only MPSI is open for now; the others are shown as "bientôt". */
-export const FILIERES = [
-  { value: 'mpsi', label: 'MPSI', available: true },
-  { value: 'pcsi', label: 'PCSI', available: false },
-  { value: 'ptsi', label: 'PTSI', available: false },
-  { value: 'mp2i', label: 'MP2I', available: false },
-  { value: 'bcpst', label: 'BCPST', available: false },
-] as const;
+/** Announced, not open yet: shown as "bientôt" and not selectable. */
+const SOON = [
+  { value: 'pcsi', label: 'PCSI' },
+  { value: 'ptsi', label: 'PTSI' },
+  { value: 'mp2i', label: 'MP2I' },
+  { value: 'bcpst', label: 'BCPST' },
+];
 
-export const MATIERES = [
-  { value: 'maths', label: 'Maths', available: true },
-  { value: 'physique', label: 'Physique', available: false },
-] as const;
+/** The filières of content/catalog.json are open (MPSI, MP); the others are "bientôt". */
+export const FILIERE_OPTIONS: readonly { value: string; label: string; available: boolean }[] = [
+  ...FILIERES.map(({ id, label }) => ({ value: id, label, available: true })),
+  ...SOON.map((option) => ({ ...option, available: false })),
+];
 
-export type Filiere = (typeof FILIERES)[number]['value'];
-export type Matiere = (typeof MATIERES)[number]['value'];
+/** The matières of content/catalog.json: one or more can be chosen. */
+export const MATIERE_OPTIONS: readonly { value: Matiere; label: string }[] = MATIERES.map(
+  ({ id, label }) => ({ value: id, label }),
+);
 
-export type Parcours = { filiere: Filiere; matiere: Matiere };
+export type { Filiere, Matiere };
 
-export const DEFAULT_PARCOURS: Parcours = { filiere: 'mpsi', matiere: 'maths' };
+/** What the user revises. An MP student also revises the MPSI chapters (see catalog.ts). */
+export type Parcours = { filiere: Filiere; matieres: Matiere[] };
+
+export const DEFAULT_PARCOURS: Parcours = { filiere: 'mpsi', matieres: ['maths'] };
 
 export type OnboardingState = {
   /** The welcome has been finished or skipped: never show it again. */
   done: boolean;
   parcours: Parcours;
+  /**
+   * The course was set for the user (someone onboarded before matières could be chosen, now on
+   * MPSI + Maths): the home says so once, and points to Compte.
+   */
+  notice: boolean;
   /** False until the saved state has been read from the device. */
   loaded: boolean;
 };
 
-const INITIAL: OnboardingState = { done: false, parcours: DEFAULT_PARCOURS, loaded: false };
+const INITIAL: OnboardingState = {
+  done: false,
+  parcours: DEFAULT_PARCOURS,
+  notice: false,
+  loaded: false,
+};
 
 let state = INITIAL;
 let loading: Promise<void> | null = null;
+/** The notice has been on screen: it is no longer saved, so it does not come back. */
+let noticeSeen = false;
 const listeners = new Set<() => void>();
 
 function publish(next: OnboardingState) {
@@ -46,24 +66,37 @@ function publish(next: OnboardingState) {
   listeners.forEach((listener) => listener());
 }
 
-function isAvailable(options: readonly { value: string; available: boolean }[], value: unknown) {
-  return options.some((option) => option.value === value && option.available);
+function hasMatieres(saved: unknown): boolean {
+  return (
+    typeof saved === 'object' &&
+    saved !== null &&
+    Array.isArray((saved as Record<string, unknown>).matieres)
+  );
 }
 
-/** A saved course, if it is one the app offers today; the default otherwise. */
+/**
+ * A saved course, kept to what the app offers today: an open filière, known matières (in the
+ * order of the programme, at least one). Anything else falls back on the default.
+ */
 export function readParcours(saved: unknown): Parcours {
   if (typeof saved !== 'object' || saved === null) return DEFAULT_PARCOURS;
-  const { filiere, matiere } = saved as Record<string, unknown>;
+  const { filiere, matieres } = saved as Record<string, unknown>;
+  const chosen = Array.isArray(matieres)
+    ? MATIERES.map((matiere) => matiere.id).filter((id) => matieres.includes(id))
+    : [];
   return {
-    filiere: isAvailable(FILIERES, filiere) ? (filiere as Filiere) : DEFAULT_PARCOURS.filiere,
-    matiere: isAvailable(MATIERES, matiere) ? (matiere as Matiere) : DEFAULT_PARCOURS.matiere,
+    filiere: FILIERES.some((option) => option.id === filiere)
+      ? (filiere as Filiere)
+      : DEFAULT_PARCOURS.filiere,
+    matieres: chosen.length > 0 ? chosen : DEFAULT_PARCOURS.matieres,
   };
 }
 
-export function parcoursLabel({ filiere, matiere }: Parcours): string {
-  const name = (options: readonly { value: string; label: string }[], value: string) =>
-    options.find((option) => option.value === value)?.label ?? value;
-  return `${name(FILIERES, filiere)}, ${name(MATIERES, matiere)}`;
+/** "MPSI, Maths et Physique". */
+export function parcoursLabel({ filiere, matieres }: Parcours): string {
+  const names = matieres.map(matiereLabel);
+  const last = names.pop();
+  return `${filiereLabel(filiere)}, ${names.length > 0 ? `${names.join(', ')} et ` : ''}${last}`;
 }
 
 export function getOnboarding(): OnboardingState {
@@ -73,31 +106,59 @@ export function getOnboarding(): OnboardingState {
 /** Reads the saved state from the device, once. Safe to call from every screen. */
 export function loadOnboarding(): Promise<void> {
   loading ??= getJSON<unknown>(ONBOARDING_KEY).then((saved) => {
-    const record = typeof saved === 'object' && saved !== null ? saved : {};
+    const record = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<
+      string,
+      unknown
+    >;
+    const done = record.done === true;
+    // Onboarded before matières existed: the saved course has a single "matiere", or nothing.
+    const migrated = done && !hasMatieres(record.parcours);
     publish({
-      done: (record as Record<string, unknown>).done === true,
-      parcours: readParcours((record as Record<string, unknown>).parcours),
+      done,
+      parcours: readParcours(record.parcours),
+      notice: migrated || record.notice === true,
       loaded: true,
     });
+    // Saved in today's shape at once, with the notice still to show.
+    if (migrated) void save();
   });
   return loading;
 }
 
 function save(): Promise<boolean> {
-  return setJSON(ONBOARDING_KEY, { done: state.done, parcours: state.parcours });
+  return setJSON(ONBOARDING_KEY, {
+    done: state.done,
+    parcours: state.parcours,
+    ...(state.notice && !noticeSeen ? { notice: true } : {}),
+  });
 }
 
 /** The welcome is over (finished or skipped). It will not be shown again on this device. */
 export async function completeOnboarding(parcours?: Parcours): Promise<boolean> {
   await loadOnboarding();
-  publish({ done: true, parcours: parcours ?? state.parcours, loaded: true });
+  publish({
+    done: true,
+    parcours: parcours ? readParcours(parcours) : state.parcours,
+    notice: false,
+    loaded: true,
+  });
   return save();
 }
 
-/** Changes the course later, from Compte. */
+/** Changes the course later, from Compte. Whoever does that no longer needs the notice. */
 export async function setParcours(parcours: Parcours): Promise<boolean> {
   await loadOnboarding();
-  publish({ ...state, parcours: readParcours(parcours), loaded: true });
+  publish({ ...state, parcours: readParcours(parcours), notice: false, loaded: true });
+  return save();
+}
+
+/**
+ * The notice is on screen. It stays for this visit, and is not shown again after it: "once".
+ */
+export async function noticeShown(): Promise<boolean> {
+  await loadOnboarding();
+  if (!state.notice || noticeSeen) return true;
+  noticeSeen = true;
   return save();
 }
 
@@ -116,6 +177,7 @@ export function shouldOpenOnboarding(
 export function resetOnboardingStore() {
   state = INITIAL;
   loading = null;
+  noticeSeen = false;
 }
 
 function subscribe(listener: () => void) {

@@ -1,6 +1,6 @@
 {
   "title": "Exemple : le point e^(iθ) sur le cercle unité",
-  "chapter": "dev-mpsi-maths-complexes",
+  "chapter": "mpsi.maths.nombres-complexes",
   "summary": "Animation d’exemple pour tester le format : fais tourner le point avec le curseur.",
   "source": "Faite avec Claude par Léo",
   "licence": "own",

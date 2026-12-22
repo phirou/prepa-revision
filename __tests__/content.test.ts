@@ -147,6 +147,29 @@ describe('content:check', () => {
     expect(errors[0]).toContain('dev-mpsi-maths-complexes');
   });
 
+  test('a chapter written under the wrong filière gets a "did you mean", never a silent guess', () => {
+    const catalog = ['mpsi.maths.series-numeriques', 'mpsi.maths.derivation', 'mp.maths.reduction'];
+    const check = (chapter: string) =>
+      content.validate([ficheEntry('module', { ...HEADER, chapter })], catalog);
+
+    const wrongYear = check('mp.maths.series-numeriques');
+    expect(wrongYear.items).toEqual([]); // not imported under the guessed chapter
+    expect(wrongYear.problems[0].message).toContain(
+      'chapitre « mp.maths.series-numeriques » inconnu',
+    );
+    expect(wrongYear.problems[0].message).toContain(
+      'Tu voulais dire « mpsi.maths.series-numeriques » ?',
+    );
+    expect(check('mpsi.maths.reduction').problems[0].message).toContain(
+      'Tu voulais dire « mp.maths.reduction » ?',
+    );
+    expect(content.suggestChapter('mpsi.maths.inconnu', catalog)).toBeNull();
+    // No twin: the chapters of the same filière and matière are listed instead.
+    expect(check('mpsi.maths.inconnu').problems[0].message).toContain(
+      'Chapitres possibles : mpsi.maths.series-numeriques, mpsi.maths.derivation',
+    );
+  });
+
   test('rejects a slug used twice, even by a fiche and an animation', () => {
     const errors = errorsOf([ficheEntry('module'), animationEntry('module')]);
     expect(errors).toEqual([
@@ -222,8 +245,11 @@ describe('content:check', () => {
     ]);
   });
 
-  test('reads the chapters from src/data/sampleChapters.ts', () => {
-    expect(content.readChapters()).toEqual(CHAPTERS);
+  test('reads the chapters from content/catalog.json', () => {
+    const chapters = content.readChapters();
+    expect(chapters).toContain('mpsi.maths.nombres-complexes');
+    expect(chapters).toContain('mp.maths.reduction');
+    expect(chapters.some((id: string) => id.startsWith('dev-'))).toBe(false);
   });
 
   test('the content committed in content/ passes the check', () => {
@@ -290,14 +316,15 @@ describe('content:build', () => {
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'library-'));
-    write('src/data/sampleChapters.ts', fs.readFileSync('src/data/sampleChapters.ts', 'utf8'));
+    write('content/catalog.json', fs.readFileSync('content/catalog.json', 'utf8'));
     const header = (verified: boolean) =>
-      `---\ntitle: T\nchapter: dev-mpsi-maths-complexes\nsummary: S\nsource: Léo\nlicence: own\nauthor: Léo\nverified: ${verified}\nverified_by: ${verified ? 'Léo' : '""'}\nverified_at: ${verified ? '2026-12-20' : '""'}\n---\nCorps $x$.\n`;
+      `---\ntitle: T\nchapter: mpsi.maths.nombres-complexes\nsummary: S\nsource: Léo\nlicence: own\nauthor: Léo\nverified: ${verified}\nverified_by: ${verified ? 'Léo' : '""'}\nverified_at: ${verified ? '2026-12-20' : '""'}\n---\nCorps $x$.\n`;
     write('content/fiches/verifiee.md', header(true));
     write('content/fiches/brouillon.md', header(false));
     const meta = (verified: boolean) =>
       JSON.stringify({
         ...HEADER,
+        chapter: 'mpsi.maths.nombres-complexes',
         verified,
         verified_by: verified ? 'Léo' : '',
         verified_at: verified ? '2026-12-20' : '',

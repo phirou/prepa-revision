@@ -71,7 +71,7 @@ export function Onboarding({ onDone }: Props) {
               Ta filière
             </Text>
             <Text style={styles.body}>
-              On commence par les maths de MPSI. Les autres filières arrivent ensuite.
+              Choisis ta filière et les matières que tu veux réviser ici.
             </Text>
             <ParcoursPicker value={parcours} onChange={setParcours} />
             <Text style={styles.note}>

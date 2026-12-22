@@ -1,7 +1,7 @@
 ---
 title: "Exemple : module d’un nombre complexe"
 # Un de : dev-mpsi-maths-ensembles, dev-mpsi-maths-sommes, dev-mpsi-maths-complexes, dev-mpsi-maths-limites, dev-mpsi-maths-derivation
-chapter: dev-mpsi-maths-complexes
+chapter: mpsi.maths.nombres-complexes
 summary: "Fiche d’exemple pour tester le format : définition et trois propriétés du module."
 source: "Écrit par Léo"
 licence: own

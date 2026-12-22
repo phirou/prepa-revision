@@ -1,6 +1,7 @@
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { createStyles, radius, spacing, tapTarget, text } from '../theme';
+import { MathText } from './MathText';
 
 /**
  * idle: not answered yet.
@@ -12,6 +13,8 @@ export type ChoiceState = 'idle' | 'correct' | 'wrong' | 'locked';
 
 type Props = {
   label: string;
+  /** `label` rendered at build time (formulas), when it is not plain text. */
+  html?: string;
   state: ChoiceState;
   onPress?: () => void;
 };
@@ -19,22 +22,26 @@ type Props = {
 // The mark says right or wrong without relying on color alone.
 const MARKS: Record<ChoiceState, string> = { idle: '', correct: '✓ ', wrong: '✗ ', locked: '' };
 
-export function ChoiceButton({ label, state, onPress }: Props) {
+export function ChoiceButton({ label, html, state, onPress }: Props) {
   const styles = useStyles();
   const disabled = state !== 'idle';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      // With formulas, the button is named by its content (the formulas carry their own MathML)
+      // rather than by the LaTeX source.
+      accessibilityLabel={html ? undefined : label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.button, styles[state], pressed && styles.pressed]}
     >
-      <Text style={[styles.label, styles[`${state}Label`]]}>
-        {MARKS[state]}
-        {label}
-      </Text>
+      <MathText
+        text={label}
+        html={html}
+        prefix={MARKS[state]}
+        style={[styles.label, styles[`${state}Label`]]}
+      />
     </Pressable>
   );
 }

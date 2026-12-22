@@ -2,9 +2,9 @@
 // hand in content/ (see CONTENT.md). `npm run content:build` turns them into
 // src/data/library.generated.ts; this module is the only one that reads it.
 import { KATEX_CSS, KATEX_FONTS, LIBRARY } from '../data/library.generated';
-import { sampleChapters } from '../data/sampleChapters';
+import { allChapters, chapterRank } from './catalog';
 import { buildSession, isMastered, reviewOf, type ReviewStates } from './scheduler';
-import type { Chapter, Question } from './types';
+import type { CatalogChapter, Chapter, Question } from './types';
 import { sitePath } from './webBase';
 
 export type LicenceKind = 'own' | 'CC0' | 'CC-BY' | 'CC-BY-SA' | 'Licence Ouverte';
@@ -12,7 +12,7 @@ export type LicenceKind = 'own' | 'CC0' | 'CC-BY' | 'CC-BY-SA' | 'Licence Ouvert
 type ItemBase = {
   slug: string;
   title: string;
-  /** A chapter id (src/data/sampleChapters.ts). */
+  /** A chapter id of content/catalog.json. */
   chapter: string;
   summary: string;
   source: string;
@@ -62,11 +62,8 @@ export function visibleItems(items: readonly LibraryItem[], dev: boolean): Libra
   return items.filter((item) => dev || isVerified(item));
 }
 
-const chapterOrder = new Map(sampleChapters.map((chapter) => [chapter.id, chapter.ordre]));
-
 function byChapterThenTitle(a: LibraryItem, b: LibraryItem): number {
-  const order = (chapterOrder.get(a.chapter) ?? 999) - (chapterOrder.get(b.chapter) ?? 999);
-  return order || a.title.localeCompare(b.title, 'fr');
+  return chapterRank(a.chapter) - chapterRank(b.chapter) || a.title.localeCompare(b.title, 'fr');
 }
 
 /** The items this build may show, in programme order. */
@@ -91,13 +88,11 @@ export function verifiedItems(chapterId: string, kind?: LibraryKind): LibraryIte
 }
 
 /** The chapters that have at least one item, in programme order. */
-export function chaptersWithItems(items: readonly LibraryItem[]): Chapter[] {
-  return sampleChapters.filter((chapter) => items.some((item) => item.chapter === chapter.id));
+export function chaptersWithItems(items: readonly LibraryItem[]): CatalogChapter[] {
+  return allChapters().filter((chapter) => items.some((item) => item.chapter === chapter.id));
 }
 
-export function chapterName(chapterId: string): string {
-  return sampleChapters.find((chapter) => chapter.id === chapterId)?.nom ?? chapterId;
-}
+export { chapterName } from './catalog';
 
 /** Licences that require the author and the source to be credited next to the item. */
 export function needsAttribution(item: LibraryItem): boolean {

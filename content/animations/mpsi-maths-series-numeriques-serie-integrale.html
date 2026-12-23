@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Comparaison série-intégrale</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #5f5f66;
+    --line: #d9d7d0;
+    --curve: #1f4fbf;
+    --rect: rgba(214, 105, 36, 0.30);
+    --rect-edge: #c2571a;
+    --area: rgba(31, 79, 191, 0.14);
+    --accent: #1f4fbf;
+    --accent-text: #ffffff;
+    --good: #1c7c4a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214;
+      --card: #1c1c1f;
+      --text: #ececef;
+      --muted: #a8a8b0;
+      --line: #3a3a40;
+      --curve: #7aa2ff;
+      --rect: rgba(255, 150, 80, 0.28);
+      --rect-edge: #ff9a55;
+      --area: rgba(122, 162, 255, 0.18);
+      --accent: #7aa2ff;
+      --accent-text: #0d0d10;
+      --good: #5fd39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+  main {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 12px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  h1 { font-size: 1.15rem; margin: 0; white-space: nowrap; }
+  .sub { color: var(--muted); font-size: 0.92rem; margin: 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px;
+  }
+  canvas { width: 100%; height: 240px; display: block; touch-action: pan-y; }
+  .label { font-size: 0.85rem; color: var(--muted); margin: 0 0 6px; white-space: nowrap; }
+  .seg { display: grid; gap: 8px; }
+  .seg.three { grid-template-columns: repeat(3, 1fr); }
+  .seg.two { grid-template-columns: repeat(2, 1fr); }
+  .seg button {
+    min-height: 48px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 4px 6px;
+    white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row output { min-width: 64px; font-weight: 700; text-align: right; white-space: nowrap; }
+  input[type=range] { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent); }
+  .big { font-size: 0.98rem; text-align: center; padding: 4px 0 8px; overflow-x: auto; }
+  .hint { font-size: 0.9rem; color: var(--muted); }
+  .retenir {
+    border-left: 4px solid var(--good);
+    padding: 10px 12px;
+    background: var(--card);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.95rem;
+  }
+  .retenir strong { color: var(--good); }
+  .katex { font-size: 1.05em; }
+  .m { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Comparaison série-intégrale</h1>
+  <p class="sub" data-m="La fonction $f$ est décroissante. On compare la somme des rectangles à l'aire sous la courbe.">La fonction f est décroissante. On compare la somme des rectangles à l'aire sous la courbe.</p>
+
+  <div class="card">
+    <canvas id="plot" aria-label="Graphique de la fonction et des rectangles"></canvas>
+  </div>
+
+  <div class="card">
+    <p class="label">Fonction</p>
+    <div class="seg three" id="funcs">
+      <button data-f="inv" aria-pressed="true"><span data-m="$\dfrac{1}{t}$">1/t</span></button>
+      <button data-f="inv2" aria-pressed="false"><span data-m="$\dfrac{1}{t^2}$">1/t²</span></button>
+      <button data-f="isqrt" aria-pressed="false"><span data-m="$\dfrac{1}{\sqrt{t}}$">1/√t</span></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="label">Ce que je veux faire</p>
+    <div class="seg two" id="modes">
+      <button data-mode="maj" aria-pressed="true">Majorer</button>
+      <button data-mode="min" aria-pressed="false">Minorer</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="label" data-m="Dernier indice $N$ de la somme">Dernier indice N de la somme</p>
+    <div class="slider-row">
+      <input type="range" id="nslider" min="3" max="10" step="1" value="6" aria-label="Valeur de N">
+      <output id="nout"></output>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="big" id="ineq"></div>
+    <div class="hint" id="explain"></div>
+  </div>
+
+  <div class="retenir">
+    <strong>Ce qu'il faut retenir :</strong>
+    <span data-m="pour $f$ décroissante, le rectangle de hauteur $f(k)$ posé sur $[k-1,k]$ est sous la courbe, celui posé sur $[k,k+1]$ est au-dessus. C'est pour ça que les bornes de l'intégrale se décalent d'un cran entre la majoration et la minoration.">pour f décroissante, le rectangle posé sur [k−1, k] est sous la courbe, celui posé sur [k, k+1] est au-dessus.</span>
+  </div>
+</main>
+
+<script>
+(function () {
+  var FUNCS = {
+    inv:   { f: function (t) { return 1 / t; },            F: function (t) { return Math.log(t); },      tex: "\\frac{1}{t}",          texK: "\\frac{1}{k}" },
+    inv2:  { f: function (t) { return 1 / (t * t); },      F: function (t) { return -1 / t; },           tex: "\\frac{1}{t^2}",        texK: "\\frac{1}{k^2}" },
+    isqrt: { f: function (t) { return 1 / Math.sqrt(t); }, F: function (t) { return 2 * Math.sqrt(t); }, tex: "\\frac{1}{\\sqrt{t}}", texK: "\\frac{1}{\\sqrt{k}}" }
+  };
+  var FIRST_K = 2; // la somme part de k = 2
+  var state = { fname: "inv", mode: "maj", N: 6 };
+
+  var canvas = document.getElementById("plot");
+  var ctx = canvas.getContext("2d");
+
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  // Rend une chaîne où les maths sont entre $...$
+  function renderMixed(el, s) {
+    if (!window.katex) { el.textContent = s.replace(/\$/g, ""); return; }
+    var parts = s.split("$"), html = "";
+    for (var i = 0; i < parts.length; i++) {
+      html += (i % 2) ? '<span class="m">' + window.katex.renderToString(parts[i], { throwOnError: false }) + "</span>" : esc(parts[i]);
+    }
+    el.innerHTML = html;
+  }
+  function renderStatic() {
+    var els = document.querySelectorAll("[data-m]");
+    for (var i = 0; i < els.length; i++) renderMixed(els[i], els[i].getAttribute("data-m"));
+  }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function num(x) { return x.toFixed(3).replace(".", "{,}"); }
+
+  function draw() {
+    var fn = FUNCS[state.fname], N = state.N;
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var padL = 24, padR = 8, padT = 10, padB = 26;
+    var xmin = 0.5, xmax = 11.5, ymax = 1.08;
+    function X(x) { return padL + (x - xmin) / (xmax - xmin) * (w - padL - padR); }
+    function Y(y) { return h - padB - y / ymax * (h - padT - padB); }
+
+    var a = state.mode === "maj" ? FIRST_K - 1 : FIRST_K;
+    var b = state.mode === "maj" ? N : N + 1;
+
+    // Aire sous la courbe sur [a, b]
+    ctx.fillStyle = cssVar("--area");
+    ctx.beginPath();
+    ctx.moveTo(X(a), Y(0));
+    for (var i = 0; i <= 200; i++) {
+      var t = a + (b - a) * i / 200;
+      ctx.lineTo(X(t), Y(Math.min(fn.f(t), ymax)));
+    }
+    ctx.lineTo(X(b), Y(0));
+    ctx.closePath();
+    ctx.fill();
+
+    // Rectangles de hauteur f(k)
+    ctx.fillStyle = cssVar("--rect");
+    ctx.strokeStyle = cssVar("--rect-edge");
+    ctx.lineWidth = 1.5;
+    for (var k = FIRST_K; k <= N; k++) {
+      var left = state.mode === "maj" ? k - 1 : k;
+      var hk = fn.f(k);
+      ctx.beginPath();
+      ctx.rect(X(left), Y(hk), X(left + 1) - X(left), Y(0) - Y(hk));
+      ctx.fill(); ctx.stroke();
+    }
+
+    // Axes et graduations (nombres seulement)
+    ctx.strokeStyle = cssVar("--line"); ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(X(xmin), Y(0)); ctx.lineTo(X(xmax), Y(0));
+    ctx.moveTo(X(xmin), Y(0)); ctx.lineTo(X(xmin), Y(ymax));
+    ctx.stroke();
+    ctx.fillStyle = cssVar("--muted");
+    ctx.font = "12px -apple-system, Roboto, sans-serif";
+    ctx.textAlign = "center";
+    for (var x = 1; x <= 11; x++) {
+      ctx.beginPath(); ctx.moveTo(X(x), Y(0)); ctx.lineTo(X(x), Y(0) + 4); ctx.stroke();
+      ctx.fillText(String(x), X(x), Y(0) + 17);
+    }
+    ctx.textAlign = "right";
+    ctx.fillText("1", X(xmin) - 4, Y(1) + 4);
+
+    // Courbe
+    ctx.strokeStyle = cssVar("--curve"); ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    var started = false;
+    for (var j = 0; j <= 400; j++) {
+      var tt = 0.75 + (xmax - 0.75) * j / 400, y = fn.f(tt);
+      if (y > ymax) { started = false; continue; }
+      if (!started) { ctx.moveTo(X(tt), Y(y)); started = true; } else ctx.lineTo(X(tt), Y(y));
+    }
+    ctx.stroke();
+  }
+
+  function update() {
+    var fn = FUNCS[state.fname], N = state.N, S = 0;
+    for (var k = FIRST_K; k <= N; k++) S += fn.f(k);
+    var a = state.mode === "maj" ? FIRST_K - 1 : FIRST_K;
+    var b = state.mode === "maj" ? N : N + 1;
+    var I = fn.F(b) - fn.F(a);
+
+    renderMixed(document.getElementById("nout"), "$N = " + N + "$");
+
+    var sum = "\\sum_{k=2}^{" + N + "} " + fn.texK + " \\approx " + num(S);
+    var integ = "\\int_{" + a + "}^{" + b + "} " + fn.tex + "\\,dt \\approx " + num(I);
+    var rel = state.mode === "maj" ? " \\;\\le\\; " : " \\;\\ge\\; ";
+    renderMixed(document.getElementById("ineq"), "$" + sum + rel + integ + "$");
+
+    renderMixed(document.getElementById("explain"), state.mode === "maj"
+      ? "Chaque rectangle est posé sur $[k-1,k]$ : il est sous la courbe. En sommant de $k=2$ à $N$, les intervalles se recollent en $[1,N]$."
+      : "Chaque rectangle est posé sur $[k,k+1]$ : il dépasse la courbe. En sommant de $k=2$ à $N$, les intervalles se recollent en $[2,N+1]$.");
+
+    draw();
+  }
+
+  function press(groupId, btn) {
+    var bs = document.querySelectorAll("#" + groupId + " button");
+    for (var i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", "false");
+    btn.setAttribute("aria-pressed", "true");
+  }
+  function bindAll(sel, fn) {
+    var bs = document.querySelectorAll(sel);
+    for (var i = 0; i < bs.length; i++) (function (b) { b.addEventListener("click", function () { fn(b); }); })(bs[i]);
+  }
+
+  function start() {
+    renderStatic();
+    bindAll("#funcs button", function (b) { state.fname = b.getAttribute("data-f"); press("funcs", b); update(); });
+    bindAll("#modes button", function (b) { state.mode = b.getAttribute("data-mode"); press("modes", b); update(); });
+    document.getElementById("nslider").addEventListener("input", function (e) { state.N = parseInt(e.target.value, 10); update(); });
+    window.addEventListener("resize", draw);
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(prefers-color-scheme: dark)");
+      if (mq.addEventListener) mq.addEventListener("change", draw); else if (mq.addListener) mq.addListener(draw);
+    }
+    update();
+  }
+  // KaTeX est chargé en defer : il est prêt au moment de DOMContentLoaded
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+</script>
+</body>
+</html>

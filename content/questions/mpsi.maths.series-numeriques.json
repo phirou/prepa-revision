@@ -1,0 +1,420 @@
+[
+  {
+    "id": "mpsi.maths.series-numeriques-q01",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "On sait que $u_n \\to 0$. Que peut-on dire de la série $\\sum u_n$ ?",
+    "choices": [
+      {
+        "texte": "On ne peut rien conclure",
+        "correct": true
+      },
+      {
+        "texte": "Elle converge",
+        "correct": false,
+        "error_type": "confond condition nécessaire et condition suffisante"
+      },
+      {
+        "texte": "Elle diverge",
+        "correct": false,
+        "error_type": "inverse la condition nécessaire"
+      },
+      {
+        "texte": "Elle converge si $u_n \\ge 0$",
+        "correct": false,
+        "error_type": "croit qu'un signe constant suffit"
+      }
+    ],
+    "explication": "La convergence de $\\sum u_n$ implique $u_n \\to 0$, mais pas l'inverse. Contre-exemple : $u_n = \\frac{1}{n}$ tend vers $0$, est positif, et la série harmonique diverge.",
+    "difficulte": 1,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q02",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "On a $0 \\le v_n \\le u_n$ et $\\sum v_n$ converge. Que peut-on dire de $\\sum u_n$ ?",
+    "choices": [
+      {
+        "texte": "$\\sum u_n$ converge",
+        "correct": false,
+        "error_type": "comparaison utilisée dans le mauvais sens"
+      },
+      {
+        "texte": "On ne peut rien conclure",
+        "correct": true
+      },
+      {
+        "texte": "$\\sum u_n$ diverge",
+        "correct": false,
+        "error_type": "conclusion inventée"
+      },
+      {
+        "texte": "$\\sum u_n$ converge si $u_n \\to 0$",
+        "correct": false,
+        "error_type": "condition nécessaire prise pour suffisante"
+      }
+    ],
+    "explication": "Minorer par une série convergente ne prouve rien : on a $\\frac{1}{n^2} \\le \\frac{1}{n}$ et pourtant $\\sum \\frac1n$ diverge. Pour conclure à la convergence, il faut majorer par une série convergente.",
+    "difficulte": 2,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q03",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "cours",
+    "enonce": "Énoncer la condition nécessaire de convergence d'une série, et sa contraposée.",
+    "reponse": "Si $\\sum u_n$ converge, alors $u_n \\to 0$. Contraposée : si $u_n \\not\\to 0$, la série diverge grossièrement.",
+    "explication": "On le montre avec $u_n = S_n - S_{n-1}$ : les deux sommes partielles tendent vers la même limite $S$. La réciproque est fausse.",
+    "difficulte": 1,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q04",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "Pour $\\alpha \\in \\mathbb{R}$, quand la série $\\sum_{n \\ge 1} \\frac{1}{n^\\alpha}$ converge-t-elle ?",
+    "choices": [
+      {
+        "texte": "Si et seulement si $\\alpha \\ge 1$",
+        "correct": false,
+        "error_type": "oubli du cas harmonique $\\alpha = 1$"
+      },
+      {
+        "texte": "Si et seulement si $\\alpha > 0$",
+        "correct": false,
+        "error_type": "confond « le terme général tend vers 0 » et convergence"
+      },
+      {
+        "texte": "Si et seulement si $\\alpha < 1$",
+        "correct": false,
+        "error_type": "sens de l'inégalité inversé"
+      },
+      {
+        "texte": "Si et seulement si $\\alpha > 1$",
+        "correct": true
+      }
+    ],
+    "explication": "C'est le critère de Riemann. Pour $\\alpha = 1$, on obtient la série harmonique, qui diverge. Pour $0 < \\alpha \\le 1$, le terme général tend vers $0$ mais la série diverge quand même.",
+    "difficulte": 1,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q05",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "Quelle est la nature de $\\sum_{n \\ge 2} \\frac{1}{n \\ln n}$ ?",
+    "choices": [
+      {
+        "texte": "Elle diverge",
+        "correct": true
+      },
+      {
+        "texte": "Elle converge, car $\\frac{1}{n\\ln n} = o\\left(\\frac1n\\right)$",
+        "correct": false,
+        "error_type": "comparaison à une série divergente"
+      },
+      {
+        "texte": "Elle converge par Riemann",
+        "correct": false,
+        "error_type": "facteur ln n pris pour une puissance de n"
+      },
+      {
+        "texte": "Elle diverge grossièrement",
+        "correct": false,
+        "error_type": "confond divergence et terme général qui ne tend pas vers 0"
+      }
+    ],
+    "explication": "Par comparaison série-intégrale avec $t \\mapsto \\frac{1}{t \\ln t}$, décroissante et de primitive $\\ln(\\ln t)$, on obtient $S_n \\sim \\ln(\\ln n) \\to +\\infty$. Être négligeable devant $\\frac1n$ ne prouve rien, puisque $\\sum \\frac1n$ diverge. Et le terme général tend vers $0$, donc la divergence n'est pas grossière.",
+    "difficulte": 3,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q06",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "Pour $u_n = e^{-\\sqrt{n}}$, quel est le réflexe le plus efficace pour conclure ?",
+    "choices": [
+      {
+        "texte": "Minorer par $e^{-n}$",
+        "correct": false,
+        "error_type": "minoration par une série convergente"
+      },
+      {
+        "texte": "Montrer que $n^2 u_n \\to 0$",
+        "correct": true
+      },
+      {
+        "texte": "Appliquer la règle de d'Alembert",
+        "correct": false,
+        "error_type": "règle qui donne $\\ell = 1$ ici"
+      },
+      {
+        "texte": "Faire un DL de $e^{-\\sqrt n}$",
+        "correct": false,
+        "error_type": "développement limité en dehors d'un voisinage de 0"
+      }
+    ],
+    "explication": "Par croissances comparées, $n^2 e^{-\\sqrt n} \\to 0$, donc $u_n = o\\left(\\frac{1}{n^2}\\right)$ et la série converge par Riemann. D'Alembert donne $\\frac{u_{n+1}}{u_n} = e^{\\sqrt n - \\sqrt{n+1}} \\to 1$ et ne conclut pas.",
+    "difficulte": 2,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q07",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "cours",
+    "enonce": "Définir le reste $R_n$ d'une série. Sous quelle condition existe-t-il ?",
+    "reponse": "Si $\\sum u_k$ converge, de somme $S$ : $R_n = S - S_n = \\sum_{k=n+1}^{+\\infty} u_k$. Il n'existe que si la série converge, et alors $R_n \\to 0$.",
+    "explication": "Le reste est une somme infinie : sans convergence, il n'a pas de sens. Pour une série divergente, on étudie les sommes partielles $S_n$.",
+    "difficulte": 1,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q08",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "Pour $u_n = \\frac{1}{n^2}$, que donne la règle de d'Alembert ?",
+    "choices": [
+      {
+        "texte": "La limite vaut $0$ : la série converge",
+        "correct": false,
+        "error_type": "rapport mal calculé"
+      },
+      {
+        "texte": "La limite vaut $1$ : la série diverge",
+        "correct": false,
+        "error_type": "cas $\\ell = 1$ traité comme un cas de divergence"
+      },
+      {
+        "texte": "La limite vaut $\\frac12$ : la série converge",
+        "correct": false,
+        "error_type": "rapport mal simplifié"
+      },
+      {
+        "texte": "La limite vaut $1$ : on ne peut pas conclure",
+        "correct": true
+      }
+    ],
+    "explication": "On a $\\frac{u_{n+1}}{u_n} = \\frac{n^2}{(n+1)^2} \\to 1$. La règle ne conclut pas, alors que la série converge par Riemann. C'est l'exemple type du cas $\\ell = 1$, avec $\\frac1n$ qui diverge.",
+    "difficulte": 2,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q09",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "$f$ est continue et décroissante sur $[1, +\\infty[$, et $1 \\le n < N$. Quelle inégalité est juste ?",
+    "choices": [
+      {
+        "texte": "$\\sum_{k=n+1}^{N} f(k) \\le \\int_{n}^{N} f(t)\\,dt$",
+        "correct": true
+      },
+      {
+        "texte": "$\\sum_{k=n+1}^{N} f(k) \\le \\int_{n+1}^{N+1} f(t)\\,dt$",
+        "correct": false,
+        "error_type": "bornes décalées dans le mauvais sens"
+      },
+      {
+        "texte": "$\\sum_{k=n+1}^{N} f(k) \\ge \\int_{n}^{N} f(t)\\,dt$",
+        "correct": false,
+        "error_type": "sens de l'inégalité inversé"
+      },
+      {
+        "texte": "$\\sum_{k=n+1}^{N} f(k) \\le \\int_{n+1}^{N} f(t)\\,dt$",
+        "correct": false,
+        "error_type": "bornes non décalées"
+      }
+    ],
+    "explication": "Pour $f$ décroissante, $f(k) \\le \\int_{k-1}^{k} f$ : le rectangle posé à gauche de $k$ est sous la courbe. En sommant de $n+1$ à $N$, les intervalles $[k-1, k]$ se recollent en $[n, N]$.",
+    "difficulte": 2,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": true,
+    "verified_by": "Léo",
+    "verified_at": "2026-12-23"
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q10",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "Quelle est la nature de $\\sum \\left(1 - \\frac1n\\right)^n$ ?",
+    "choices": [
+      {
+        "texte": "Elle converge, car $1 - \\frac1n < 1$",
+        "correct": false,
+        "error_type": "raison qui dépend de n prise pour une raison géométrique"
+      },
+      {
+        "texte": "Elle diverge grossièrement",
+        "correct": true
+      },
+      {
+        "texte": "Elle converge par la règle de Cauchy",
+        "correct": false,
+        "error_type": "limite de la racine n-ième mal calculée"
+      },
+      {
+        "texte": "Elle diverge, mais pas grossièrement",
+        "correct": false,
+        "error_type": "limite du terme général mal calculée"
+      }
+    ],
+    "explication": "On écrit $u_n = e^{n \\ln(1 - 1/n)}$, et $n \\ln\\left(1 - \\frac1n\\right) \\to -1$. Donc $u_n \\to e^{-1} \\ne 0$. La règle de Cauchy donne ici $\\sqrt[n]{u_n} \\to 1$ : elle ne conclut pas.",
+    "difficulte": 3,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": false
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q11",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "On a $a_n \\sim b_n$, avec $a_n \\to +\\infty$ et $b_n \\to +\\infty$. A-t-on $e^{-a_n} \\sim e^{-b_n}$ ?",
+    "choices": [
+      {
+        "texte": "Toujours",
+        "correct": false,
+        "error_type": "équivalent composé par l'exponentielle"
+      },
+      {
+        "texte": "Jamais",
+        "correct": false,
+        "error_type": "généralisation abusive d'un contre-exemple"
+      },
+      {
+        "texte": "Seulement si $a_n - b_n \\to 0$",
+        "correct": true
+      },
+      {
+        "texte": "Seulement si $a_n$ et $b_n$ sont positifs",
+        "correct": false,
+        "error_type": "hypothèse sans rapport avec le problème"
+      }
+    ],
+    "explication": "Le quotient vaut $e^{-(a_n - b_n)}$, qui tend vers $1$ si et seulement si $a_n - b_n \\to 0$. Par exemple, $(n+1)^2 \\sim n^2$, mais $\\frac{e^{-(n+1)^2}}{e^{-n^2}} = e^{-(2n+1)} \\to 0$.",
+    "difficulte": 3,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": false
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q12",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "cours",
+    "enonce": "Énoncer la règle de d'Alembert.",
+    "reponse": "Si $u_n > 0$ à partir d'un rang et $\\frac{u_{n+1}}{u_n} \\to \\ell \\in \\mathbb{R}_+ \\cup \\{+\\infty\\}$ : si $\\ell < 1$, la série converge ; si $\\ell > 1$, elle diverge grossièrement ; si $\\ell = 1$, on ne peut pas conclure.",
+    "explication": "Pour $\\ell < 1$, on compare à $q^n$ avec $q = \\frac{1+\\ell}{2}$. Pour $\\ell > 1$, la suite $(u_n)$ croît à partir d'un rang, donc ne tend pas vers $0$.",
+    "difficulte": 2,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": false
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q13",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "Que vaut $\\sum_{n=1}^{+\\infty} \\frac{1}{n(n+1)}$ ?",
+    "choices": [
+      {
+        "texte": "$1$",
+        "correct": true
+      },
+      {
+        "texte": "$\\frac12$",
+        "correct": false,
+        "error_type": "premier terme du télescopage oublié"
+      },
+      {
+        "texte": "La série diverge, car $\\sum \\frac1n$ diverge",
+        "correct": false,
+        "error_type": "découpage en deux séries divergentes"
+      },
+      {
+        "texte": "$2$",
+        "correct": false,
+        "error_type": "décomposition en éléments simples fausse"
+      }
+    ],
+    "explication": "On a $\\frac{1}{n(n+1)} = \\frac1n - \\frac{1}{n+1}$. Sur la somme partielle finie, $\\sum_{n=1}^{N} = 1 - \\frac{1}{N+1} \\to 1$. On ne coupe jamais en $\\sum \\frac1n - \\sum \\frac{1}{n+1}$ : ces deux séries divergent.",
+    "difficulte": 2,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": false
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q14",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "qcm",
+    "enonce": "La série $\\sum |u_n|$ diverge. Que peut-on dire de $\\sum u_n$ ?",
+    "choices": [
+      {
+        "texte": "Elle diverge",
+        "correct": false,
+        "error_type": "réciproque de « convergence absolue implique convergence »"
+      },
+      {
+        "texte": "On ne peut rien conclure",
+        "correct": true
+      },
+      {
+        "texte": "Elle converge",
+        "correct": false,
+        "error_type": "conclusion inventée"
+      },
+      {
+        "texte": "Elle converge si $u_n \\to 0$",
+        "correct": false,
+        "error_type": "condition nécessaire prise pour suffisante"
+      }
+    ],
+    "explication": "La convergence absolue implique la convergence, mais la réciproque est fausse. Par exemple, $\\sum \\frac{(-1)^n}{n}$ converge, alors que $\\sum \\frac1n$ diverge.",
+    "difficulte": 2,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": false
+  },
+  {
+    "id": "mpsi.maths.series-numeriques-q15",
+    "chapter": "mpsi.maths.series-numeriques",
+    "type": "cours",
+    "enonce": "Soient $\\alpha > 1$ et $\\beta \\in \\mathbb{R}$. Quelle méthode montre que $\\sum_{n \\ge 2} \\frac{1}{n^\\alpha (\\ln n)^\\beta}$ converge ?",
+    "reponse": "Le milieu : on pose $\\gamma = \\frac{1+\\alpha}{2} \\in\\, ]1, \\alpha[$. Alors $n^\\gamma u_n = \\frac{(\\ln n)^{-\\beta}}{n^{\\alpha - \\gamma}} \\to 0$, donc $u_n \\le \\frac{1}{n^\\gamma}$ à partir d'un rang, et Riemann avec $\\gamma > 1$ conclut.",
+    "explication": "On ne majore pas directement par $\\frac{1}{n^\\alpha}$ : c'est faux si $\\beta < 0$. La petite puissance $n^{\\alpha - \\gamma}$ écrase le $\\ln$, quel que soit $\\beta$.",
+    "difficulte": 3,
+    "source": "Notes de cours de Léo, rédigé avec Claude",
+    "licence": "own",
+    "verified": false
+  }
+]

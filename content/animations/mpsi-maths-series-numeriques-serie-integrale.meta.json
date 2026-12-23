@@ -1,0 +1,12 @@
+{
+  "title": "Comparaison série-intégrale : les rectangles",
+  "chapter": "mpsi.maths.series-numeriques",
+  "summary": "Voir pourquoi, pour f décroissante, la somme se majore par l'intégrale sur [1, N] et se minore par l'intégrale sur [2, N+1].",
+  "source": "Notes de cours de Léo, rédigé avec Claude",
+  "licence": "own",
+  "author": "Léo Rouvrais (avec Claude)",
+  "verified": true,
+  "verified_by": "Léo",
+  "verified_at": "2026-12-23",
+  "aspect": "9:16"
+}

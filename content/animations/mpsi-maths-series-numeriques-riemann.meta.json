@@ -1,0 +1,12 @@
+{
+  "title": "Séries de Riemann : la bascule en α = 1",
+  "chapter": "mpsi.maths.series-numeriques",
+  "summary": "Faire varier α et voir que les sommes partielles de 1/n^α convergent seulement pour α > 1, alors que le terme général tend toujours vers 0.",
+  "source": "Notes de cours de Léo, rédigé avec Claude",
+  "licence": "own",
+  "author": "Léo Rouvrais (avec Claude)",
+  "verified": true,
+  "verified_by": "Léo",
+  "verified_at": "2026-12-23",
+  "aspect": "9:16"
+}

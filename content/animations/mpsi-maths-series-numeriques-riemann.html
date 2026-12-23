@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Séries de Riemann</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+  :root {
+    --bg: #f7f6f2;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #5f5f66;
+    --line: #d9d7d0;
+    --curve: #1f4fbf;
+    --limit: #1c7c4a;
+    --diverge: #c2381a;
+    --accent: #1f4fbf;
+    --accent-text: #ffffff;
+    --good: #1c7c4a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214;
+      --card: #1c1c1f;
+      --text: #ececef;
+      --muted: #a8a8b0;
+      --line: #3a3a40;
+      --curve: #7aa2ff;
+      --limit: #5fd39a;
+      --diverge: #ff7a5c;
+      --accent: #7aa2ff;
+      --accent-text: #0d0d10;
+      --good: #5fd39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+  main {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 12px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  h1 { font-size: 1.15rem; margin: 0; white-space: nowrap; }
+  .sub { color: var(--muted); font-size: 0.92rem; margin: 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px;
+  }
+  canvas { width: 100%; height: 230px; display: block; touch-action: pan-y; }
+  .axes { font-size: 0.82rem; color: var(--muted); margin: 4px 0 0; white-space: nowrap; }
+  .label { font-size: 0.85rem; color: var(--muted); margin: 0 0 6px; white-space: nowrap; }
+  .slider-row { display: flex; align-items: center; gap: 10px; }
+  .slider-row output { min-width: 70px; font-weight: 700; text-align: right; white-space: nowrap; }
+  input[type=range] { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent); }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .seg button {
+    min-height: 46px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 2px;
+    white-space: nowrap;
+  }
+  .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .seg.quick button { border-style: dashed; font-weight: 500; }
+  .verdict { font-size: 1rem; font-weight: 700; text-align: center; padding: 2px 0 6px; white-space: nowrap; }
+  .verdict.cv { color: var(--good); }
+  .verdict.dv { color: var(--diverge); }
+  .rows { display: flex; flex-direction: column; gap: 6px; font-size: 0.95rem; }
+  .rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .legend { display: flex; gap: 14px; font-size: 0.82rem; color: var(--muted); margin-top: 6px; white-space: nowrap; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; background: currentColor; }
+  .lg-s { color: var(--curve); }
+  .lg-l { color: var(--limit); }
+  .retenir {
+    border-left: 4px solid var(--good);
+    padding: 10px 12px;
+    background: var(--card);
+    border-radius: 0 8px 8px 0;
+    font-size: 0.95rem;
+  }
+  .retenir strong { color: var(--good); }
+  .katex { font-size: 1.05em; }
+  .m { white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Séries de Riemann</h1>
+  <p class="sub" data-m="On trace les sommes partielles $S_N=\sum_{n=1}^{N}\frac{1}{n^{\alpha}}$. Fais varier $\alpha$ et regarde où ça bascule.">On trace les sommes partielles. Fais varier l'exposant et regarde où ça bascule.</p>
+
+  <div class="card">
+    <canvas id="plot" aria-label="Sommes partielles en fonction de N"></canvas>
+    <p class="axes" data-m="Abscisse : $N$. Ordonnée : $S_N$.">Abscisse : N. Ordonnée : somme partielle.</p>
+    <div class="legend">
+      <span class="lg-s">sommes partielles</span>
+      <span class="lg-l" id="lg-limit">somme de la série</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="label" data-m="Exposant $\alpha$">Exposant</p>
+    <div class="slider-row">
+      <input type="range" id="aslider" min="0.2" max="3" step="0.05" value="2" aria-label="Valeur de alpha">
+      <output id="aout"></output>
+    </div>
+    <p class="label" style="margin-top:8px" data-m="Valeurs rapides de $\alpha$">Valeurs rapides</p>
+    <div class="seg quick" id="quick">
+      <button data-a="0.5"><span data-m="$0{,}5$">0,5</span></button>
+      <button data-a="1"><span data-m="$1$">1</span></button>
+      <button data-a="1.1"><span data-m="$1{,}1$">1,1</span></button>
+      <button data-a="2"><span data-m="$2$">2</span></button>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="label" data-m="Nombre de termes $N$ affichés">Nombre de termes affichés</p>
+    <div class="seg" id="nmax">
+      <button data-n="20" aria-pressed="false">20</button>
+      <button data-n="200" aria-pressed="true">200</button>
+      <button data-n="2000" aria-pressed="false">2 000</button>
+      <button data-n="20000" aria-pressed="false">20 000</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="verdict" id="verdict"></div>
+    <div class="rows">
+      <div><span data-m="Dernier terme $u_N$">Dernier terme</span><strong id="uN"></strong></div>
+      <div><span data-m="Somme partielle $S_N$">Somme partielle</span><strong id="SN"></strong></div>
+      <div id="limrow"><span id="limlabel"></span><strong id="lim"></strong></div>
+    </div>
+  </div>
+
+  <div class="retenir">
+    <strong>Ce qu'il faut retenir :</strong>
+    <span data-m="le terme général tend vers $0$ pour tout $\alpha>0$, et pourtant la série ne converge que si $\alpha>1$. Savoir que $u_n\to 0$ ne prouve jamais la convergence.">le terme général tend vers 0 dès que l'exposant est positif, et pourtant la série ne converge que s'il dépasse 1.</span>
+  </div>
+</main>
+
+<script>
+(function () {
+  var state = { alpha: 2, nmax: 200 };
+  var GAMMA = 0.5772156649;
+  var canvas = document.getElementById("plot");
+  var ctx = canvas.getContext("2d");
+  var lastS = null, lastLimit = null, cachedZeta = { a: null, v: null };
+
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function renderMixed(el, s) {
+    if (!window.katex) { el.textContent = s.replace(/\$/g, ""); return; }
+    var parts = s.split("$"), html = "";
+    for (var i = 0; i < parts.length; i++) {
+      html += (i % 2) ? '<span class="m">' + window.katex.renderToString(parts[i], { throwOnError: false }) + "</span>" : esc(parts[i]);
+    }
+    el.innerHTML = html;
+  }
+  function renderStatic() {
+    var els = document.querySelectorAll("[data-m]");
+    for (var i = 0; i < els.length; i++) renderMixed(els[i], els[i].getAttribute("data-m"));
+  }
+  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  // Nombre au format LaTeX, virgule décimale ; notation scientifique si très petit
+  function texNum(x, d) {
+    if (x !== 0 && Math.abs(x) < 0.001) {
+      var e = Math.floor(Math.log10(Math.abs(x)));
+      var m = x / Math.pow(10, e);
+      return m.toFixed(1).replace(".", "{,}") + "\\times 10^{" + e + "}";
+    }
+    return x.toFixed(d).replace(".", "{,}");
+  }
+  function texAlpha(a) { return (Math.round(a * 100) / 100).toString().replace(".", "{,}"); }
+  function canvasNum(x, d) { return x.toFixed(d).replace(".", ","); }
+
+  // Somme de la série pour alpha > 1 : somme jusqu'à M + correction d'Euler-Maclaurin
+  function zetaApprox(a) {
+    var M = 20000, s = 0;
+    for (var n = 1; n <= M; n++) s += Math.pow(n, -a);
+    return s + Math.pow(M, 1 - a) / (a - 1) - 0.5 * Math.pow(M, -a);
+  }
+  function partialSums(a, N) {
+    var S = new Float64Array(N + 1);
+    for (var n = 1; n <= N; n++) S[n] = S[n - 1] + Math.pow(n, -a);
+    return S;
+  }
+  function isOne(a) { return Math.abs(a - 1) < 1e-9; }
+  function niceStep(x) {
+    var p = Math.pow(10, Math.floor(Math.log10(x))), r = x / p;
+    return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * p;
+  }
+
+  function draw(S, limit) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    var N = state.nmax;
+    var padL = 36, padR = 10, padT = 10, padB = 22;
+    var ymax = S[N];
+    if (limit !== null) ymax = Math.max(ymax, limit);
+    ymax *= 1.1;
+    function X(n) { return padL + (n - 1) / (N - 1) * (w - padL - padR); }
+    function Y(y) { return h - padB - y / ymax * (h - padT - padB); }
+
+    ctx.strokeStyle = cssVar("--line"); ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, Y(0)); ctx.lineTo(w - padR, Y(0));
+    ctx.moveTo(padL, Y(0)); ctx.lineTo(padL, padT);
+    ctx.stroke();
+
+    ctx.fillStyle = cssVar("--muted");
+    ctx.font = "12px -apple-system, Roboto, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("1", X(1), Y(0) + 15);
+    ctx.textAlign = "right";
+    ctx.fillText(N.toLocaleString("fr-FR"), X(N), Y(0) + 15);
+
+    var step = niceStep(ymax / 4);
+    for (var y = step; y < ymax; y += step) {
+      ctx.fillStyle = cssVar("--muted");
+      ctx.fillText(canvasNum(y, step < 1 ? 1 : 0), padL - 5, Y(y) + 4);
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.moveTo(padL, Y(y)); ctx.lineTo(w - padR, Y(y)); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    if (limit !== null) {
+      ctx.strokeStyle = cssVar("--limit"); ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(padL, Y(limit)); ctx.lineTo(w - padR, Y(limit)); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.strokeStyle = cssVar("--curve"); ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    var pts = Math.min(N, 600);
+    for (var i = 0; i <= pts; i++) {
+      var n = Math.max(1, Math.round(1 + (N - 1) * i / pts));
+      if (i === 0) ctx.moveTo(X(n), Y(S[n])); else ctx.lineTo(X(n), Y(S[n]));
+    }
+    ctx.stroke();
+
+    if (N <= 20) {
+      ctx.fillStyle = cssVar("--curve");
+      for (var m = 1; m <= N; m++) { ctx.beginPath(); ctx.arc(X(m), Y(S[m]), 3, 0, 2 * Math.PI); ctx.fill(); }
+    }
+  }
+
+  function update() {
+    var a = state.alpha, N = state.nmax;
+    renderMixed(document.getElementById("aout"), "$\\alpha = " + texAlpha(a) + "$");
+    var S = partialSums(a, N), limit = null;
+    var verdict = document.getElementById("verdict");
+    var limRow = document.getElementById("limrow");
+    var lgLimit = document.getElementById("lg-limit");
+
+    if (a > 1 && !isOne(a)) {
+      if (cachedZeta.a !== a) cachedZeta = { a: a, v: zetaApprox(a) };
+      limit = cachedZeta.v;
+      renderMixed(verdict, "$\\alpha > 1$ : la série converge");
+      verdict.className = "verdict cv";
+      limRow.style.display = "";
+      renderMixed(document.getElementById("limlabel"), "Somme de la série");
+      renderMixed(document.getElementById("lim"), "$\\approx " + texNum(limit, 3) + "$");
+      lgLimit.style.display = "";
+    } else if (isOne(a)) {
+      renderMixed(verdict, "$\\alpha = 1$ : la série diverge");
+      verdict.className = "verdict dv";
+      limRow.style.display = "";
+      renderMixed(document.getElementById("limlabel"), "Comparaison $\\ln N + \\gamma$");
+      renderMixed(document.getElementById("lim"), "$\\approx " + texNum(Math.log(N) + GAMMA, 3) + "$");
+      lgLimit.style.display = "none";
+    } else {
+      renderMixed(verdict, "$\\alpha < 1$ : la série diverge");
+      verdict.className = "verdict dv";
+      limRow.style.display = "none";
+      lgLimit.style.display = "none";
+    }
+
+    renderMixed(document.getElementById("uN"), "$" + texNum(Math.pow(N, -a), 4) + "$");
+    renderMixed(document.getElementById("SN"), "$" + texNum(S[N], 3) + "$");
+    lastS = S; lastLimit = limit;
+    draw(S, limit);
+  }
+  function redraw() { if (lastS) draw(lastS, lastLimit); }
+
+  function bindAll(sel, fn) {
+    var bs = document.querySelectorAll(sel);
+    for (var i = 0; i < bs.length; i++) (function (b) { b.addEventListener("click", function () { fn(b); }); })(bs[i]);
+  }
+
+  function start() {
+    renderStatic();
+    var slider = document.getElementById("aslider");
+    slider.addEventListener("input", function (e) { state.alpha = parseFloat(e.target.value); update(); });
+    bindAll("#quick button", function (b) { state.alpha = parseFloat(b.getAttribute("data-a")); slider.value = b.getAttribute("data-a"); update(); });
+    bindAll("#nmax button", function (b) {
+      var bs = document.querySelectorAll("#nmax button");
+      for (var i = 0; i < bs.length; i++) bs[i].setAttribute("aria-pressed", "false");
+      b.setAttribute("aria-pressed", "true");
+      state.nmax = parseInt(b.getAttribute("data-n"), 10); update();
+    });
+    window.addEventListener("resize", redraw);
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(prefers-color-scheme: dark)");
+      if (mq.addEventListener) mq.addEventListener("change", redraw); else if (mq.addListener) mq.addListener(redraw);
+    }
+    update();
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+</script>
+</body>
+</html>
